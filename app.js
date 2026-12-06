@@ -133,7 +133,7 @@ const RULES = [
   ['shadow', /shadowseries|serie (de )?sombras|shadow series/],
   ['slurp', /slurpseries|serie slurp/],
   ['lamborghini', /lamborghini/],
-  ['xmas', /navid|winterfest|festival de invierno|papa noel|santa claus|\brenos?\b|muerdago|cascanueces/],
+  ['xmas', /navid|winterfest|festival de invierno|invernal|papa noel|santa claus|\brenos?\b|muerdago|cascanueces/],
   ['halloween', /halloween|pesadillas|fortnitemares|calabaza|truco o trato/],
   ['lego', /\blego\b/]
 ];
@@ -224,7 +224,7 @@ function normShop(raw) {
       tl: isB ? `Lote · ${items.length} objetos` : (m.k === 'track' ? 'Canción' : (m.tl || catLabel(m.c))),
       r: m.r, rl: m.s || m.rl, rk: m.sb || m.r, th, img,
       p: e.finalPrice ?? 0, reg: e.regularPrice ?? 0, out, inDay,
-      sec: e.layout?.name || 'Otros artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, sp: e.sortPriority || 0,
+      sec: e.layout?.name || 'Más artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, sp: e.sortPriority || 0,
       colors: e.colors || null, banner: e.banner?.value || '',
       hk, isNew, away, last, first, times, cont, ord: offers.length
     };

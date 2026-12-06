@@ -390,5 +390,5 @@ select,.inp{height:44px;border-radius:12px;background:#15103d;border:1px solid v
 .nav .pill{position:absolute;top:6px;left:6px;height:56px;border-radius:18px;background:linear-gradient(135deg,var(--yellow),#ffb703);box-shadow:0 6px 22px rgba(255,214,10,.45);transition:transform .38s cubic-bezier(.2,.9,.2,1.1);z-index:-1}
 .nav a .n{position:absolute;top:6px;right:calc(50% - 20px);min-width:16px;height:16px;padding:0 4px;border-radius:9px;background:var(--pink);color:#fff;font:800 10px/16px "BW"}
 
-.toast{position:fixed;z-index:80;left:50%;bottom:calc(92px + var(--bot));transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:#fff;color:#0a0722;font-weight:800;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:toast 2.4s forwards;white-space:nowrap}
+.toast{position:fixed;z-index:80;left:50%;top:calc(var(--top) + 76px);transform:translateX(-50%);padding:10px 16px;border-radius:14px;background:#fff;color:#0a0722;font-weight:800;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:toast 2.4s forwards;white-space:nowrap}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,10px)}10%,85%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
