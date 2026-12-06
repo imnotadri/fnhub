@@ -1,0 +1,86 @@
+// Guarda la tienda del día, el historial de rotaciones y un catálogo ligero.
+// Se ejecuta en GitHub Actions (node 20+). Si la API falla, no rompe la publicación.
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+
+const API = 'https://fortnite-api.com';
+const day = d => new Date(d).toISOString().slice(0, 10);
+
+async function get(url, tries = 4) {
+  let err;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, { headers: { 'user-agent': 'fnhub-snapshot (github.com/imnotadri/fnhub)' } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (j.status !== 200) throw new Error('API ' + j.status);
+      return j;
+    } catch (e) { err = e; await new Promise(r => setTimeout(r, 3000 * (i + 1))); }
+  }
+  throw err;
+}
+
+const RAR2THEME = { starwars: 'starwars', marvel: 'marvel', dc: 'dc', icon: 'icon', dark: 'dark', frozen: 'frozen', lava: 'lava', shadow: 'shadow', slurp: 'slurp', gaminglegends: 'gaming', lamborghini: 'lamborghini' };
+const RAR = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'exotic', 'transcendent'];
+
+function slim(raw, k) {
+  const i = raw.images || {};
+  const h = Array.isArray(raw.shopHistory) ? [...new Set(raw.shopHistory.map(day))].sort() : null;
+  const o = {
+    id: raw.id, k, n: raw.name || raw.title || raw.devName || 'Sin nombre',
+    d: raw.description || (raw.artist ? `${raw.artist}${raw.album ? ' · ' + raw.album : ''}${raw.releaseYear ? ' · ' + raw.releaseYear : ''}` : ''),
+    t: raw.type?.value || (k === 'track' ? 'track' : ''), tl: raw.type?.displayValue || (k === 'track' ? 'Canción' : ''),
+    r: raw.rarity?.value || '', rl: raw.rarity?.displayValue || '', s: raw.series?.value || '', sb: raw.series?.backendValue || '',
+    set: raw.set?.value || '', intro: raw.introduction?.text || '', added: raw.added ? day(raw.added) : '',
+    img: k === 'track' ? raw.albumArt : (i.smallIcon || i.small || i.icon || i.large || i.featured || i.wide || ''),
+    imgL: k === 'track' ? raw.albumArt : (i.featured || i.icon || i.large || i.wide || i.smallIcon || i.small || ''),
+    h
+  };
+  for (const key of Object.keys(o)) if (o[key] === '' || o[key] == null) delete o[key];
+  return o;
+}
+
+await mkdir('data/history', { recursive: true });
+
+// 1) tienda
+try {
+  const j = await get(`${API}/v2/shop?language=es&responseFlags=4`);
+  const shop = j.data;
+  await writeFile('data/shop-latest.json', JSON.stringify(j));
+  const d = day(shop.date);
+  const offers = [];
+  for (const e of shop.entries || []) {
+    const items = [...(e.brItems || []).map(x => ['br', x]), ...(e.tracks || []).map(x => ['track', x]), ...(e.instruments || []).map(x => ['instrument', x]), ...(e.cars || []).map(x => ['car', x]), ...(e.legoKits || []).map(x => ['legokit', x])];
+    if (!items.length) continue;
+    const [k, m] = items[0];
+    const isB = !!e.bundle && items.length > 1;
+    const r = m.rarity?.value || '';
+    const img = e.newDisplayAsset?.renderImages?.[0]?.image || (isB && e.bundle.image) || (k === 'track' ? m.albumArt : (m.images?.featured || m.images?.icon || m.images?.large || m.images?.small));
+    offers.push({
+      id: isB ? 'b:' + e.bundle.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') : m.id,
+      n: isB ? e.bundle.name : (m.name || m.title), i: img, p: e.finalPrice, s: e.layout?.name || '',
+      tl: isB ? `Lote · ${items.length} objetos` : (k === 'track' ? 'Canción' : m.type?.displayValue || ''),
+      th: RAR2THEME[r] || (k === 'track' || k === 'instrument' ? 'music' : k === 'car' ? 'speed' : RAR.includes(r) ? r : 'common'),
+      items: items.map(([, x]) => x.id)
+    });
+  }
+  await writeFile(`data/history/${d}.json`, JSON.stringify({ date: d, hash: shop.hash, offers }));
+  const idxPath = 'data/history/index.json';
+  const idx = existsSync(idxPath) ? JSON.parse(await readFile(idxPath, 'utf8')) : { days: [] };
+  idx.days = [{ d, n: offers.length }, ...idx.days.filter(x => x.d !== d)].sort((a, b) => b.d.localeCompare(a.d));
+  await writeFile(idxPath, JSON.stringify(idx));
+  console.log(`Tienda ${d}: ${offers.length} entradas`);
+} catch (e) { console.error('Tienda no disponible:', e.message); }
+
+// 2) catálogo ligero (no se guarda en el historial de git; se publica con la web)
+try {
+  const j = await get(`${API}/v2/cosmetics?language=es&responseFlags=4`, 3);
+  const d = j.data, items = [];
+  for (const x of d.br || []) items.push(slim(x, 'br'));
+  for (const x of d.tracks || []) items.push(slim(x, 'track'));
+  for (const x of d.instruments || []) items.push(slim(x, 'instrument'));
+  for (const x of d.cars || []) items.push(slim(x, 'car'));
+  for (const x of d.legoKits || []) items.push(slim(x, 'legokit'));
+  await writeFile('data/catalog.json', JSON.stringify({ date: new Date().toISOString(), items }));
+  console.log(`Catálogo: ${items.length} cosméticos`);
+} catch (e) { console.error('Catálogo no disponible:', e.message); }

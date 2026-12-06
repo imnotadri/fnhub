@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgA" cx="22%" cy="18%" r="75%">
+      <stop offset="0" stop-color="#8a3cff"/>
+      <stop offset=".45" stop-color="#3a0f8f"/>
+      <stop offset="1" stop-color="#0a0620"/>
+    </radialGradient>
+    <radialGradient id="bgB" cx="85%" cy="90%" r="65%">
+      <stop offset="0" stop-color="#00b7ff" stop-opacity=".95"/>
+      <stop offset=".55" stop-color="#1546ff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#1546ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ray" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5fe1ff"/>
+      <stop offset=".5" stop-color="#2a7bff"/>
+      <stop offset="1" stop-color="#b44bff"/>
+    </linearGradient>
+    <linearGradient id="boltFace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff59a"/>
+      <stop offset=".35" stop-color="#ffd60a"/>
+      <stop offset="1" stop-color="#ff9f0a"/>
+    </linearGradient>
+    <linearGradient id="boltSide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c46a00"/>
+      <stop offset="1" stop-color="#7a3a00"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="14" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <path id="spark" d="M0-18 C2-4 4-2 18 0 C4 2 2 4 0 18 C-2 4-4 2-18 0 C-4-2-2-4 0-18Z"/>
+  </defs>
+
+  <rect width="512" height="512" fill="#0a0620"/>
+  <rect width="512" height="512" fill="url(#bgA)"/>
+  <rect width="512" height="512" fill="url(#bgB)"/>
+
+  <!-- rayos de luz -->
+  <g opacity=".9">
+    <polygon points="-40,80 120,-40 560,420 470,540" fill="url(#ray)"/>
+    <polygon points="-60,300 10,240 420,560 300,600" fill="url(#ray)" opacity=".6"/>
+  </g>
+
+  <!-- halo -->
+  <circle cx="256" cy="262" r="150" fill="#ffd60a" opacity=".22" filter="url(#soft)"/>
+
+  <!-- anillo hexagonal -->
+  <g transform="translate(256 262)">
+    <polygon points="0,-176 152,-88 152,88 0,176 -152,88 -152,-88" fill="none" stroke="url(#ring)" stroke-width="16" stroke-linejoin="round" opacity=".95"/>
+    <polygon points="0,-148 128,-74 128,74 0,148 -128,74 -128,-74" fill="#0b0730" opacity=".55"/>
+    <polygon points="0,-176 152,-88 152,88 0,176 -152,88 -152,-88" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" opacity=".45" transform="scale(.93)"/>
+  </g>
+
+  <!-- rayo: plano de sombra + cara + borde de luz -->
+  <g transform="translate(256 262) rotate(8)" filter="url(#glow)">
+    <path d="M38-150 L-92 22 L-8 22 L-46 150 L98-40 L10-40 L58-150 Z" fill="url(#boltSide)" transform="translate(12 12)"/>
+    <path d="M38-150 L-92 22 L-8 22 L-46 150 L98-40 L10-40 L58-150 Z" fill="url(#boltFace)"/>
+    <path d="M38-150 L-92 22 L-8 22" fill="none" stroke="#fffbe0" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M10-40 L98-40" fill="none" stroke="#fffbe0" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+  </g>
+
+  <!-- destellos -->
+  <g fill="#fff">
+    <use href="#spark" transform="translate(392 132) scale(1.25)"/>
+    <use href="#spark" transform="translate(118 384) scale(.8)" opacity=".85"/>
+    <use href="#spark" transform="translate(410 380) scale(.55)" opacity=".7"/>
+    <circle cx="140" cy="140" r="4" opacity=".8"/>
+    <circle cx="372" cy="430" r="3" opacity=".6"/>
+  </g>
+</svg>
