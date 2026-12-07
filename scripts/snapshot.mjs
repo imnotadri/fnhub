@@ -187,11 +187,13 @@ try {
       } catch { }
     }
     if (!out[d.id]) {
-      let MT = 'contains';
-      try { const sp = await (await fetch('https://fnapi.osirion.gg/openapi.json')).json(); const p = (sp.paths['/v1/cosmetics/search']?.get?.parameters || []).find(x => x.name === 'matchType'); const en = p?.schema?.enum || p?.schema?.anyOf?.flatMap(a => a.enum || []) || []; MT = en.find(v => /contain|partial|fuzzy/i.test(v)) || en[0] || MT; console.log('matchType usado: ' + MT + ' de ' + JSON.stringify(en)); } catch { }
+      let MT = null;
+      for (const m of ['', 'partial', 'fuzzy', 'includes', 'like', 'Contains', 'CONTAINS', 'startsWith', 'exact', 'full']) {
+        try { const r = await fetch(`https://fnapi.osirion.gg/v1/cosmetics/search?name=Jonesy&lang=en${m ? '&matchType=' + m : ''}`); const t = await r.text(); if (!/VALIDATION_ERROR/.test(t)) { MT = m; console.log('matchType válido: "' + m + '" · ' + t.slice(0, 300)); break; } } catch { }
+      }
       for (const [nm, lang] of [[d.search, 'en'], ['Jonesy', 'en'], [d.title, 'es']]) {
         try {
-          const r = await fetch(`https://fnapi.osirion.gg/v1/cosmetics/search?name=${encodeURIComponent(nm)}&matchType=${MT}&lang=${lang}`, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)' } });
+          const r = await fetch(`https://fnapi.osirion.gg/v1/cosmetics/search?name=${encodeURIComponent(nm)}${MT ? '&matchType=' + MT : ''}&lang=${lang}`, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)' } });
           const j = await r.json(); const arr = Array.isArray(j) ? j : (j.cosmetics || j.data || j.items || j.results || []);
           const hit = arr.find(c => /gold|oro/i.test(JSON.stringify(c.name || c))) || (nm !== 'Jonesy' ? arr[0] : null);
           console.log('Osirion busca ' + nm + ': ' + arr.length + ' · ' + arr.slice(0, 6).map(c => c.name || c.id).join(', ') + (arr[0] ? ' · claves: ' + Object.keys(arr[0]).join(',') : ' · respuesta: ' + JSON.stringify(j).slice(0, 200)));
