@@ -172,6 +172,7 @@ try {
       const qj = await get('/v1/quests?lang=es');
       for (const b of qj.questBundles || []) for (const q of b.quests || []) if (q.quest?.id) qmap.set(q.quest.id, { n: q.quest.displayName || '', r: (q.quest.rewards || []).map(x => x.grantedItem).filter(it => it && it.type?.template !== 'AccountResource') });
       console.log('Misiones: ' + qmap.size);
+      { const bp = (j.seasonPasses || []).find(x => x.modeId === 'br'); let n = 0; for (const c of bp?.categories || []) for (const pg of c.pages || []) for (const e of pg.entries || []) if (e.type === 'Quest' && n++ < 2) { const q = qmap.get(e.quest?.questId); for (const it of (q?.r || []).slice(0, 5)) console.log('SDIAG ' + c.title + ' | ' + JSON.stringify(it).slice(0, 1400)); } }
     } catch (e) { console.log('Misiones: ' + e.message); }
     const passes = (j.seasonPasses || []).map(sp => {
       let cur = '';

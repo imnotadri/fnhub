@@ -730,13 +730,11 @@ function openOffer(o) {
     // trajes: solo los estilos de cuerpo entero, sin primeros planos
     if (!o.isB && o.m.t === 'outfit') {
       const ch = o.m.v?.find(v => v.o.length > 1);
-      if (o.frames?.length > 1) return o.frames.map((u, k) => [ch && ch.o.length === o.frames.length ? `Estilo · ${ch.o[k].n}` : k ? `Estilo ${k + 1}` : 'Estilo original', u]);
-      const g = [['Estilo original', o.img]];
-      for (const v of o.m.v || []) for (const op of v.o) if (g.length < 36 && op.i && !g.some(x => x[1] === op.i)) g.push([`Estilo · ${op.n || v.c}`, op.i]);
-      return g;
+      if (o.fk === 'p' && o.frames?.length > 1) return o.frames.map((u, k) => [ch && ch.o.length === o.frames.length ? `Estilo · ${ch.o[k].n}` : k ? `Estilo ${k + 1}` : 'Estilo original', u]);
+      return [['', o.img]];
     }
     const g = galleryList(o.isB ? null : o.m, o.isB ? (o.gal.filter(x => x[0] === 'Lote').length ? o.gal.filter(x => x[0] === 'Lote') : o.gal.slice(0, 1)) : o.gal);
-    if (o.isB) for (const it of o.items) for (const x of galleryList(it)) g.push([it.n, x[1]]);
+    if (o.isB) for (const it of o.items) { const u = it.imgL || it.img; if (u && !g.some(x => x[1] === u)) g.push([it.n, u]); }
     else for (const v of o.m.v || []) for (const op of v.o) if (g.length < 36 && !g.some(x => x[1] === op.i)) g.push([`Estilo · ${op.n || v.c}`, op.i]);
     return g.length ? g : [['', o.img]];
   })().map(([l, u]) => ({ n: l, img: u }));
@@ -811,7 +809,6 @@ function galleryList(it, extra = []) {
     const big = it.imgL && it.imgL !== it.img;
     add(it.t === 'outfit' ? 'Cuerpo entero' : 'Imagen', it.imgL);
     if (big && it.t !== 'outfit') add('Icono', it.img);
-    if (it.t === 'outfit') for (const v of it.v || []) for (const op of v.o) if (out.length < 36) add(`Estilo · ${op.n || v.c}`, op.i);
     add('Versión LEGO', it.lg); add('Versión Fall Guys', it.bn);
   }
   return out;
