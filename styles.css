@@ -644,3 +644,11 @@ body{background:transparent}
 .tile .wipe-shine{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.55) 48%,rgba(255,255,255,.9) 50%,rgba(255,255,255,.55) 52%,transparent 60%);background-size:300% 300%;animation:wshine .8s cubic-bezier(.55,0,.25,1) forwards;mix-blend-mode:screen}
 @keyframes wshine{0%{background-position:100% 100%;opacity:1}85%{opacity:1}100%{background-position:0% 0%;opacity:0}}
 @media (prefers-reduced-motion:reduce){.tile .ti.wipe{animation:none;clip-path:none}.tile .wipe-shine{display:none}}
+
+/* iPhone: recorte fiable de las tarjetas y sin saltos al hacer scroll */
+.tile{clip-path:inset(0 round 22px);-webkit-mask-image:-webkit-radial-gradient(white,black);transform:translateZ(0)}
+.tile:active{transform:translateZ(0) scale(.97)}
+.tplus::before{right:0;bottom:0;width:120%}
+.ssec{content-visibility:visible;contain-intrinsic-size:none}
+.tile{contain-intrinsic-size:auto 300px}
+.inct,.pk,.pkclub{clip-path:inset(0 round 18px)}
