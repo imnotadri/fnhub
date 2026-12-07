@@ -136,6 +136,16 @@ try {
   console.log('Tarjetas con varias imágenes: ' + multi.length + ' de ' + es.length + ' · ejemplo: ' + (multi[0] ? JSON.stringify({ name: multi[0].bundle?.name || multi[0].brItems?.[0]?.name, mi: (multi[0].newDisplayAsset.materialInstances || []).map(m => Object.keys(m.images || {})), ri: (multi[0].newDisplayAsset.renderImages || []).map(r => r.productTag) }) : '-'));
 } catch (e) { console.log('diag: ' + e.message); }
 
+// 1d) página pública de la tienda en fortnite.com: «Lo más vendido de hoy» y fotos de cada estilo
+try {
+  const r = await fetch('https://www.fortnite.com/item-shop?lang=es-ES', { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)', accept: 'text/html', 'accept-language': 'es-ES' } });
+  const html = await r.text();
+  console.log('fortnite.com HTTP ' + r.status + ' · ' + html.length + ' caracteres · "Lo más vendido": ' + /lo m[aá]s vendido/i.test(html) + ' · imágenes: ' + (html.match(/https:\/\/[^"'\s]+\.(?:png|jpg|webp)/g) || []).length);
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]).filter(t => t.length > 2000);
+  console.log('Bloques de datos: ' + scripts.length + ' · tamaños: ' + scripts.map(t => t.length).slice(0, 8).join(','));
+  const i = html.search(/lo m[aá]s vendido/i); if (i > 0) console.log('Contexto: ' + html.slice(Math.max(0, i - 200), i + 400).replace(/\s+/g, ' '));
+} catch (e) { console.error('fortnite.com no disponible:', e.message); }
+
 // 2) catálogo ligero (no se guarda en el historial de git; se publica con la web)
 try {
   const j = await get(`${API}/v2/cosmetics?language=es&responseFlags=4`, 3);
