@@ -625,3 +625,9 @@ body.has-secbg #sky{display:none}
 
 body{background:transparent}
 .tile.solo .ti{object-fit:contain;object-position:center bottom;padding-top:10px}
+.sb-tex{background-size:cover;background-position:center top}
+.sb-real::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,6,24,0),rgba(6,6,24,.25))}
+.carousel{display:grid;grid-auto-flow:column;grid-auto-columns:min(82%,420px);grid-template-rows:clamp(220px,58vw,330px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1*max(16px,4vw));padding:0 max(16px,4vw) 4px;scrollbar-width:none}
+.carousel::-webkit-scrollbar{display:none}
+.carousel .tile{scroll-snap-align:start;grid-column:auto!important}
+@media(min-width:900px){.carousel{grid-auto-columns:420px;grid-template-rows:300px}}

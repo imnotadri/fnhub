@@ -149,7 +149,15 @@ try {
   const get = async p => { const r = await fetch('https://fnapi.osirion.gg' + p, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)', accept: 'application/json' } }); if (!r.ok) throw new Error(p + ' HTTP ' + r.status); return r.json(); };
   const shape = (v, d = 0) => Array.isArray(v) ? `[${v.length}]${v.length ? shape(v[0], d + 1) : ''}` : v && typeof v === 'object' ? (d > 3 ? '{…}' : '{' + Object.keys(v).slice(0, 30).map(k => k + ':' + shape(v[k], d + 1)).join(',') + '}') : typeof v;
   const shop = await get('/v1/shop/item-shop?lang=es');
-  await writeFile('data/osirion-shop.json', JSON.stringify(shop));
+  // versión reducida para la app: fotos de cada estilo, enlace, fondos de sección y más vendidos de España
+  const slimO = {};
+  for (const o of shop.offers || []) {
+    const p = (o.presentations || []).filter(x => x.productTag === 'Product.BR' && x.renderImage).map(x => x.renderImage);
+    slimO[o.offerId] = { p, u: o.webUrl || '', l: o.layout?.id || '', ln: o.layout?.displayName || '' };
+  }
+  const bgs = {};
+  for (const o of shop.offers || []) { const t = o.layout?.background?.customTexture; if (o.layout?.id && t && !bgs[o.layout.id]) bgs[o.layout.id] = { t, n: o.layout.displayName || '' }; }
+  await writeFile('data/osirion.json', JSON.stringify({ date: new Date().toISOString(), best: (shop.bestSellers || []).find(b => b.region === 'ES')?.offerIds || [], offers: slimO, bgs }));
   console.log('Osirion tienda forma: ' + shape(shop).slice(0, 2500));
   const txt = JSON.stringify(shop);
   console.log('Osirion: "vendido"/"best": ' + /vendid|best ?sell/i.test(txt) + ' · urls de imagen: ' + (txt.match(/https?:\/\/[^"]+\.(?:png|jpe?g|webp)/g) || []).length);

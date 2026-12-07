@@ -235,7 +235,7 @@ function normShop(raw) {
       tl: isB ? `Lote · ${items.length} objetos` : (m.k === 'track' ? 'Canción' : (m.tl || catLabel(m.c))),
       r: m.r, rl: m.s || m.rl, rk: m.sb || m.r, th, img,
       p: e.finalPrice ?? 0, reg: e.regularPrice ?? 0, out, inDay,
-      sec: (e.layout?.name || '').trim() || 'Más artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, secC: (e.layout?.category || '').trim(), sp: e.sortPriority ?? 0,
+      sec: (e.layout?.name || '').trim() || 'Más artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, secC: (e.layout?.category || '').trim(), secId: e.layout?.id || '', sp: e.sortPriority ?? 0,
       colors: e.colors || null, banner: e.banner?.value || '', bg: e.layout?.background || '',
       tw: +((e.tileSize || '').match(/Size_(\d+)_x/) || [0, 1])[1] || 1,
       // estilos con el mismo encuadre que el icono: solo cambia la ropa
@@ -299,7 +299,7 @@ function tileHTML(o) {
   if (leaveLabel(o.out) === 'Último día') tags.push('<span class="tg g">Termina hoy</span>');
   const sub = o.m.k === 'track' && !o.isB ? o.m.art : '';
   return `<article class="tile w${Math.min(o.tw || 1, 4)}${!o.isB && o.tw > 1 ? ' solo' : ''}" data-o="${esc(o.key)}" style="--c1:${c1};--c2:${c2};--c3:${c3};--tb:${tb}" tabindex="0" role="button" aria-label="${esc(o.name)}">
-${o.frames && o.frames.length > 1 ? `<img class="ti fr" src="${esc(o.frames[0])}" alt="" loading="lazy" decoding="async">` : `<img class="ti" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">`}
+${o.frames && o.frames.length > 1 ? `<img class="ti cyc${o.fk === 'p' ? '' : ' fr'}" src="${esc(o.frames[0])}" alt="" loading="lazy" decoding="async">` : `<img class="ti" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">`}
 ${tags.length ? `<div class="tgs">${tags.join('')}</div>` : ''}
 <div class="tm">${bDisc ? `<span class="dpill">${esc(o.banner)}</span>` : o.isB && disc ? `<span class="dpill">${nf.format(disc)} pavos de descuento</span>` : ''}${sub ? `<span class="tsub">${esc(sub)}</span>` : ''}<span class="tn">${esc(o.name)}</span>
 <span class="tpr">${o.p ? `${vIcon()}${nf.format(o.p)}${o.reg > o.p ? `<s>${nf.format(o.reg)}</s>` : ''}` : 'Gratis'}</span></div>
@@ -383,6 +383,7 @@ function applyShop() {
   const keep = Object.keys(snaps).sort().slice(-8); const ns = {}; for (const k of keep) ns[k] = snaps[k];
   LS.set('snaps', ns);
   if (S.ish && S.ish.data.shopDate === S.shopDay) indexItemshop(); else { S.ish = null; loadItemshop(); }
+  if (S.osi) applyOsirion(); else loadOsirion();
   buildShopFilters();
   renderShop();
   updateStatus();
@@ -451,17 +452,20 @@ function renderShop() {
   if (sectioned) {
     const secs = new Map();
     for (const o of l) { if (!secs.has(o.sec)) secs.set(o.sec, { i: o.secI, r: o.secR, c: o.secC, bg: '', l: [] }); const x = secs.get(o.sec); x.l.push(o); if (!x.bg && o.bg) x.bg = o.bg; }
-    const arr = [...secs].sort((a, b) => b[1].r - a[1].r || a[1].i - b[1].i);
-    S.secList = arr.map(([n, x], k) => {
-      const lead = orderInSection(x.l)[0] || x.l[0], f = lead?.colors || {};
-      return { n, c: x.c, id: 'sec-' + k, bg: { k: n, img: x.bg || lead?.img || '', c1: hex(f.color1) || '#3a4bb0', c2: hex(f.color2) || hex(f.color1) || '#2a3590', c3: hex(f.color3) || '#0f1338', th: secTheme(n, x.l) } };
+    const arr = [...secs].sort((a, b) => b[1].r - a[1].r || a[1].i - b[1].i).map(([n, x]) => ({ n, x }));
+    // «Lo más vendido de hoy» (España), en la tercera posición como en fortnite.com
+    const best = (S.best || []).map(id => S.offers.find(o => o.offerId === id)).filter(Boolean);
+    if (best.length >= 3 && !S.filt.q && S.filt.cat === 'all' && !S.filt.tg.size && !S.filt.rar && !S.filt.col && !S.filt.wish) arr.splice(Math.min(2, arr.length), 0, { n: 'Lo más vendido de hoy', x: { c: '', l: best }, best: true });
+    S.secList = arr.map(({ n, x, best: isBest }, k) => {
+      const lead = isBest ? x.l[0] : (orderInSection(x.l)[0] || x.l[0]), f = lead?.colors || {};
+      const sid = isBest ? '' : (x.l.find(o => o.secId)?.secId || '');
+      return { n, c: x.c, id: 'sec-' + k, bg: { k: n, tex: (sid && S.secBg?.[sid]) || '', img: lead?.img || '', c1: hex(f.color1) || '#3a4bb0', c2: hex(f.color2) || hex(f.color1) || '#2a3590', c3: hex(f.color3) || '#0f1338', th: isBest ? 'glow' : secTheme(n, x.l) } };
     });
-    arr.forEach(([name, x], k) => {
+    arr.forEach(({ n: name, x, best: isBest }, k) => {
+      if (isBest) { html += `<section class="ssec" id="sec-${k}" data-sec="${esc(name)}" data-k="${k}"><h2 class="stitle">${esc(name)}</h2><div class="carousel">${x.l.map(tileHTML).join('')}</div></section>`; return; }
       const base = orderInSection(x.l);
       const exact = base.filter(o => o.ish).length >= base.length * .6;
       const list = exact ? base.map((o, q) => [o, o.ish ? o.ish.k : 1e4 + q]).sort((a, b) => a[1] - b[1]).map(a => a[0]) : base;
-      const f = list[0]?.colors || {};
-      const bg = x.bg ? `background-image:linear-gradient(rgba(8,10,30,.15),rgba(8,10,30,.35)),url('${esc(x.bg)}')` : `background-image:linear-gradient(180deg,${hex(f.color1) || '#2b3a8f'},${hex(f.color3) || '#101433'})`;
       const isTracks = list.length > 12 && list.every(o => o.c === 'canciones');
       const shown = isTracks && !S.allTracks ? list.slice(0, 8) : list;
       html += `<section class="ssec" id="sec-${k}" data-sec="${esc(name)}" data-k="${k}"><h2 class="stitle">${esc(name)}</h2><div class="sgrid">${shown.map(tileHTML).join('')}</div>${shown.length < list.length ? `<button class="vertodo" data-alltracks>Ver todo</button>` : ''}</section>`;
@@ -475,7 +479,7 @@ function renderShop() {
 <div class="pkgrid">${packs.map(p => `<a class="pk" href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.wide || p.tall)}" alt="" loading="lazy"><div><b>${esc(p.t)}</b><span>${esc(p.p)}${p.po && p.po !== p.p ? ` <s>${esc(p.po)}</s>` : ''}</span>${p.end && Date.parse(p.end) - Date.now() < 30 * 864e5 ? `<em>Hasta el ${esc(fShort.format(new Date(p.end)))}</em>` : ''}</div></a>`).join('')}</div>
 ${club.map(p => `<a class="pkclub" href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.wide || p.tall)}" alt="" loading="lazy"><div><b>${esc(p.t)}</b><span>${esc(p.p)} al mes</span><p>${esc(p.d)}</p></div></a>`).join('')}</section>`;
   }
-  if (S.ish?.meta?.attribution?.url) html += `<p class="attr">Orden y enlaces de la tienda: <a href="${esc(S.ish.meta.attribution.url)}" target="_blank" rel="noopener">${esc(S.ish.meta.attribution.text || 'Data from itemshop.gg')}</a> · Datos: Fortnite-API</p>`;
+  if (S.ish?.meta?.attribution?.url) html += `<p class="attr">Orden y enlaces de la tienda: <a href="${esc(S.ish.meta.attribution.url)}" target="_blank" rel="noopener">${esc(S.ish.meta.attribution.text || 'Data from itemshop.gg')}</a> · Datos: Fortnite-API y <a href="https://fnapi.osirion.gg" target="_blank" rel="noopener">Osirion</a></p>`;
   $('#shop').innerHTML = html;
   if (sectioned) buildSecNav(); else setSecBg(null);
   watchCycles();
@@ -504,12 +508,12 @@ const cycVis = new Set();
 function watchCycles() {
   cycIO?.disconnect(); cycVis.clear();
   cycIO = new IntersectionObserver(es => { for (const e of es) e.isIntersecting ? cycVis.add(e.target) : cycVis.delete(e.target); }, { rootMargin: '0px' });
-  $$('#shop .tile').forEach(t => { const o = S.offerById.get(t.dataset.o); if (o && o.frames && o.frames.length > 1) { t._fr = o.frames; t._k = 0; cycIO.observe(t); } });
+  $$('#shop .tile, #drops .tile').forEach(t => { const o = S.offerById.get(t.dataset.o); if (o && o.frames && o.frames.length > 1) { t._fr = o.frames; t._k = 0; cycIO.observe(t); } });
   clearInterval(cycT);
   cycT = setInterval(() => {
     if (document.hidden || S.view !== 'tienda') return;
     for (const t of cycVis) {
-      const img = t.querySelector('.ti.fr'); if (!img) continue;
+      const img = t.querySelector('.ti.cyc'); if (!img) continue;
       const k = (t._k + 1) % t._fr.length, src = t._fr[k];
       const pre = new Image(); pre.onload = () => { t._k = k; img.src = src; }; pre.onerror = () => { t._k = k; }; pre.src = src;
     }
@@ -519,7 +523,7 @@ function watchCycles() {
 /* el fondo de toda la app cambia según la sección en la que estás */
 function setSecBg(bg) {
   const a = $('#secbg'); if (!a) return;
-  const key = bg ? bg.k : '';
+  const key = bg ? bg.k + '|' + (bg.tex || '') : '';
   if (a.dataset.k === key) return;
   a.dataset.k = key;
   const layers = a.children, next = layers[a.dataset.f === '1' ? 0 : 1], prev = layers[a.dataset.f === '1' ? 1 : 0];
@@ -527,13 +531,30 @@ function setSecBg(bg) {
   if (bg) {
     next.className = 'sb-' + bg.th;
     next.style.cssText = `--c1:${bg.c1};--c2:${bg.c2};--c3:${bg.c3}`;
-    next.innerHTML = `<b class="sb-tint"></b>${bg.img ? `<b class="sb-art" style="background-image:url('${String(bg.img).replace(/'/g, '%27')}')"></b>` : ''}<b class="sb-pat"></b><b class="sb-grain"></b>`;
+    next.innerHTML = bg.tex ? `<b class="sb-tex" style="background-image:url('${String(bg.tex).replace(/'/g, '%27')}')"></b>` : `<b class="sb-tint"></b>${bg.img ? `<b class="sb-art" style="background-image:url('${String(bg.img).replace(/'/g, '%27')}')"></b>` : ''}<b class="sb-pat"></b><b class="sb-grain"></b>`;
+    if (bg.tex) next.className = 'sb-real';
   }
   requestAnimationFrame(() => { next.classList.add('on'); prev.classList.remove('on'); });
   document.body.classList.toggle('has-secbg', !!bg);
 }
 
 /* itemshop.gg: orden exacto de Epic dentro de cada sección y enlace directo de fortnite.com */
+async function loadOsirion() {
+  try {
+    const j = await getJSON('data/osirion.json?d=' + S.shopDay, { tries: 1, timeout: 15000 });
+    if (!j?.offers) return;
+    S.osi = j; applyOsirion(); renderShop();
+  } catch { }
+}
+function applyOsirion() {
+  const j = S.osi; if (!j) return;
+  S.secBg = {}; for (const [id, v] of Object.entries(j.bgs || {})) S.secBg[id] = v.t;
+  S.best = j.best || [];
+  for (const o of S.offers) {
+    const r = j.offers[o.offerId]; o.osi = r || null;
+    if (r && r.p && r.p.length) { o.img = r.p[0]; if (r.p.length > 1) { o.frames = r.p; o.fk = 'p'; } }
+  }
+}
 async function loadPacks() {
   try { const j = await getJSON('data/packs.json?d=' + utcDay(Date.now()), { tries: 1, timeout: 12000 }); S.packs = (j.items || []).filter(p => !p.end || Date.parse(p.end) > Date.now()); if (S.packs.length) renderShop(); } catch { }
 }
@@ -560,7 +581,7 @@ function indexItemshop() {
     if (o.sec === 'Más artículos' && rec) { if (/vehicle/i.test(rec.t)) { o.sec = 'Accesorios de vehículo'; o.secR = -1; } else if (/also available/i.test(rec.t)) { o.sec = 'También disponible'; o.secR = -2; } }
   }
 }
-const buyUrl = o => o?.ish?.url ? o.ish.url + (o.ish.url.includes('?') ? '&' : '?') + 'lang=es-ES' : 'https://www.fortnite.com/item-shop?lang=es-ES';
+const buyUrl = o => o?.osi?.u ? o.osi.u + (o.osi.u.includes('?') ? '&' : '?') + 'lang=es-ES' : o?.ish?.url ? o.ish.url + (o.ish.url.includes('?') ? '&' : '?') + 'lang=es-ES' : 'https://www.fortnite.com/item-shop?lang=es-ES';
 
 /* barra fija con la sección actual y desplegable de secciones */
 let secIO = null;
@@ -677,7 +698,7 @@ ${o.m.k === 'track' && !o.isB ? `<div class="tinfo"><span>Pista de improvisació
 ${desc.map(t => `<p class="dtxt">${esc(t)}</p>`).join('')}
 ${outTxt ? `<p class="fine">${esc(outTxt)}</p>` : ''}
 ${bigPrice(o)}
-<a class="buyb" href="${esc(buyUrl(o))}" target="_blank" rel="noopener"${o.ish?.url ? '' : ` data-buy="${esc(o.name)}"`}>Comprar en Fortnite</a>
+<a class="buyb" href="${esc(buyUrl(o))}" target="_blank" rel="noopener"${o.osi?.u || o.ish?.url ? '' : ` data-buy="${esc(o.name)}"`}>Comprar en Fortnite</a>
 ${parent ? `<p class="partof">Forma parte de <b>${esc(parent.name)}</b></p><button class="verb" data-goto="${esc(parent.key)}">Ver oferta</button>` : ''}
 ${actionsHTML(o.id)}
 <button class="wide ghost" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? '✓ Calculadora' : '+ Calculadora'}</button>
