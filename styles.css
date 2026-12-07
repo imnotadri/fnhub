@@ -557,11 +557,37 @@ select,.inp{height:44px;border-radius:12px;background:#15103d;border:1px solid v
 .attr{margin:18px 0 0;text-align:center;font-size:12px;color:var(--dim)}
 .attr a{color:var(--mute)}
 /* transición entre imágenes y estilos */
-.stage .slide .sart{opacity:.25;transform:scale(.92);transition:opacity .5s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
-.stage .slide.cur .sart{opacity:1;transform:none}
 .thumbs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:10px 18px 2px}
 .thumbs::-webkit-scrollbar{display:none}
 .thumbs[hidden]{display:none}
 .thb{flex:none;width:64px;height:64px;border-radius:12px;padding:3px;background:rgba(255,255,255,.08);border:2px solid transparent;transition:border-color .2s,transform .2s}
 .thb img{width:100%;height:100%;object-fit:contain;border-radius:9px}
-.thb.on{border-color:#f8ee3a;transform:translateY(-2px)}
+.thb.on{border-color:#f8ee3a}
+
+/* fondo fijo de toda la app según la sección */
+#secbg{position:fixed;inset:0;z-index:-2;pointer-events:none}
+#secbg i{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity .6s ease}
+#secbg i.on{opacity:1}
+#secbg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,26,.15),rgba(8,8,26,.35))}
+body.has-secbg #particles{display:none}
+body.has-secbg .top{background:rgba(7,5,26,.9)}
+.ssec{background:none!important}
+/* tarjetas con cambio de estilo */
+.tile .ti.alt{object-fit:contain;object-position:center bottom;padding:8px 8px 0}
+.tile .ti.alt[hidden]{display:none}
+/* packs de pago */
+.pkintro{margin:-10px 0 18px;color:#e6e4ff;font-size:15px;max-width:640px}
+.pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.pk{display:block;border-radius:20px;overflow:hidden;background:#1d1b44;text-decoration:none;color:#fff;box-shadow:0 8px 22px rgba(0,0,0,.3)}
+.pk img{width:100%;aspect-ratio:16/9;object-fit:cover;background:#2a2560}
+.pk div{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}
+.pk b{font:700 17px "BW"}
+.pk span{font:800 17px "BW"}
+.pk s{color:rgba(255,255,255,.6);font-weight:600}
+.pk em{font-style:normal;font-size:12px;color:#f8ee3a}
+.pkclub{display:grid;grid-template-columns:minmax(0,1fr);margin-top:18px;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#2a63ff,#7b2cff);text-decoration:none;color:#fff}
+.pkclub img{width:100%;aspect-ratio:16/7;object-fit:cover}
+.pkclub div{padding:14px}
+.pkclub b{display:block;font:900 italic 24px "BWI";text-transform:uppercase}
+.pkclub span{font:800 16px "BW"}
+.pkclub p{margin:6px 0 0;font-size:13px;color:#e8e9ff}

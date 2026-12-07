@@ -237,6 +237,7 @@ function normShop(raw) {
       sec: (e.layout?.name || '').trim() || 'Más artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, secC: (e.layout?.category || '').trim(), sp: e.sortPriority ?? 0,
       colors: e.colors || null, banner: e.banner?.value || '', bg: e.layout?.background || '',
       tw: +((e.tileSize || '').match(/Size_(\d+)_x/) || [0, 1])[1] || 1,
+      frames: (() => { const main = items.find(x => x.t === 'outfit') || m; const fr = []; for (const v of main.v || []) for (const op of v.o) if (fr.length < 6 && op.i) fr.push(op.i); return fr; })(),
       hk, isNew, away, last, first, times, cont, ord: offers.length, gal
     };
     o.q = norm([o.name, o.tl, o.rl, o.sec, THEMES[th], ...items.map(x => x.n + ' ' + x.set)].join(' '));
@@ -295,7 +296,7 @@ function tileHTML(o) {
   if (leaveLabel(o.out) === 'Último día') tags.push('<span class="tg g">Termina hoy</span>');
   const sub = o.m.k === 'track' && !o.isB ? o.m.art : '';
   return `<article class="tile w${Math.min(o.tw || 1, 4)}" data-o="${esc(o.key)}" style="--c1:${c1};--c2:${c2};--c3:${c3};--tb:${tb}" tabindex="0" role="button" aria-label="${esc(o.name)}">
-<img class="ti" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
+<img class="ti" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">${o.frames && o.frames.length > 1 ? `<img class="ti alt" alt="" decoding="async" hidden>` : ''}
 ${tags.length ? `<div class="tgs">${tags.join('')}</div>` : ''}
 <div class="tm">${o.isB && disc ? `<span class="dpill">${nf.format(disc)} pavos de descuento</span>` : ''}${sub ? `<span class="tsub">${esc(sub)}</span>` : ''}<span class="tn">${esc(o.name)}</span>
 <span class="tpr">${o.p ? `${vIcon()}${nf.format(o.p)}${o.reg > o.p ? `<s>${nf.format(o.reg)}</s>` : ''}` : 'Gratis'}</span></div>
@@ -448,7 +449,7 @@ function renderShop() {
     const secs = new Map();
     for (const o of l) { if (!secs.has(o.sec)) secs.set(o.sec, { i: o.secI, r: o.secR, c: o.secC, bg: '', l: [] }); const x = secs.get(o.sec); x.l.push(o); if (!x.bg && o.bg) x.bg = o.bg; }
     const arr = [...secs].sort((a, b) => b[1].r - a[1].r || a[1].i - b[1].i);
-    S.secList = arr.map(([n, x], k) => ({ n, c: x.c, id: 'sec-' + k }));
+    S.secList = arr.map(([n, x], k) => { const f = x.l[0]?.colors || {}; return { n, c: x.c, id: 'sec-' + k, bg: x.bg ? `url('${x.bg.replace(/'/g, '%27')}')` : `linear-gradient(180deg,${hex(f.color1) || '#2b3a8f'},${hex(f.color3) || '#101433'})` }; });
     arr.forEach(([name, x], k) => {
       const base = orderInSection(x.l);
       const exact = base.filter(o => o.ish).length >= base.length * .6;
@@ -457,15 +458,60 @@ function renderShop() {
       const bg = x.bg ? `background-image:linear-gradient(rgba(8,10,30,.15),rgba(8,10,30,.35)),url('${esc(x.bg)}')` : `background-image:linear-gradient(180deg,${hex(f.color1) || '#2b3a8f'},${hex(f.color3) || '#101433'})`;
       const isTracks = list.length > 12 && list.every(o => o.c === 'canciones');
       const shown = isTracks && !S.allTracks ? list.slice(0, 8) : list;
-      html += `<section class="ssec" id="sec-${k}" data-sec="${esc(name)}" style="${bg}"><h2 class="stitle">${esc(name)}</h2><div class="sgrid">${shown.map(tileHTML).join('')}</div>${shown.length < list.length ? `<button class="vertodo" data-alltracks>Ver todo</button>` : ''}</section>`;
+      html += `<section class="ssec" id="sec-${k}" data-sec="${esc(name)}" data-k="${k}"><h2 class="stitle">${esc(name)}</h2><div class="sgrid">${shown.map(tileHTML).join('')}</div>${shown.length < list.length ? `<button class="vertodo" data-alltracks>Ver todo</button>` : ''}</section>`;
     });
   } else html = `<div class="sgrid flat">${l.map(tileHTML).join('')}</div>`;
+  if (sectioned && S.packs?.length) {
+    const club = S.packs.filter(p => p.club), packs = S.packs.filter(p => !p.club);
+    S.secList.push({ n: 'Lotes y ofertas especiales', c: '', id: 'sec-packs', bg: 'linear-gradient(180deg,#3a1d6e,#140a33)' });
+    html += `<section class="ssec" id="sec-packs" data-sec="Lotes y ofertas especiales" data-k="${S.secList.length - 1}"><h2 class="stitle">Lotes y ofertas especiales</h2>
+<p class="pkintro">Mejora tu experiencia de Fortnite con estos packs que incluyen trajes, accesorios, misiones, paVos adicionales y mucho más. Se compran con dinero real en la Epic Games Store.</p>
+<div class="pkgrid">${packs.map(p => `<a class="pk" href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.wide || p.tall)}" alt="" loading="lazy"><div><b>${esc(p.t)}</b><span>${esc(p.p)}${p.po && p.po !== p.p ? ` <s>${esc(p.po)}</s>` : ''}</span>${p.end && Date.parse(p.end) - Date.now() < 30 * 864e5 ? `<em>Hasta el ${esc(fShort.format(new Date(p.end)))}</em>` : ''}</div></a>`).join('')}</div>
+${club.map(p => `<a class="pkclub" href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.wide || p.tall)}" alt="" loading="lazy"><div><b>${esc(p.t)}</b><span>${esc(p.p)} al mes</span><p>${esc(p.d)}</p></div></a>`).join('')}</section>`;
+  }
   if (S.ish?.meta?.attribution?.url) html += `<p class="attr">Orden y enlaces de la tienda: <a href="${esc(S.ish.meta.attribution.url)}" target="_blank" rel="noopener">${esc(S.ish.meta.attribution.text || 'Data from itemshop.gg')}</a> · Datos: Fortnite-API</p>`;
   $('#shop').innerHTML = html;
-  if (sectioned) buildSecNav();
+  if (sectioned) buildSecNav(); else setSecBg(null);
+  watchCycles();
+}
+
+/* las tarjetas cambian solas de estilo, como en fortnite.com */
+let cycIO = null, cycT = null;
+const cycVis = new Set();
+function watchCycles() {
+  cycIO?.disconnect(); cycVis.clear();
+  cycIO = new IntersectionObserver(es => { for (const e of es) e.isIntersecting ? cycVis.add(e.target) : cycVis.delete(e.target); }, { rootMargin: '0px' });
+  $$('#shop .tile').forEach(t => { const o = S.offerById.get(t.dataset.o); if (o && o.frames && o.frames.length > 1) { t._fr = [null, ...o.frames]; t._k = 0; cycIO.observe(t); } });
+  clearInterval(cycT);
+  cycT = setInterval(() => {
+    if (document.hidden || S.view !== 'tienda') return;
+    for (const t of cycVis) {
+      t._k = (t._k + 1) % t._fr.length;
+      const alt = t.querySelector('.ti.alt'), main = t.querySelector('.ti:not(.alt)');
+      if (!alt) continue;
+      if (t._k === 0) { alt.hidden = true; main.style.visibility = ''; }
+      else { const src = t._fr[t._k]; const pre = new Image(); pre.onload = () => { alt.src = src; alt.hidden = false; main.style.visibility = 'hidden'; }; pre.src = src; }
+    }
+  }, 3000);
+}
+
+/* el fondo de toda la app cambia según la sección en la que estás */
+function setSecBg(bg) {
+  const a = $('#secbg'); if (!a) return;
+  const key = bg || '';
+  if (a.dataset.k === key) return;
+  a.dataset.k = key;
+  const layers = a.children, next = layers[a.dataset.f === '1' ? 0 : 1], prev = layers[a.dataset.f === '1' ? 1 : 0];
+  a.dataset.f = a.dataset.f === '1' ? '0' : '1';
+  next.style.backgroundImage = bg || 'none';
+  next.classList.add('on'); prev.classList.remove('on');
+  document.body.classList.toggle('has-secbg', !!bg);
 }
 
 /* itemshop.gg: orden exacto de Epic dentro de cada sección y enlace directo de fortnite.com */
+async function loadPacks() {
+  try { const j = await getJSON('data/packs.json?d=' + utcDay(Date.now()), { tries: 1, timeout: 12000 }); S.packs = (j.items || []).filter(p => !p.end || Date.parse(p.end) > Date.now()); if (S.packs.length) renderShop(); } catch { }
+}
 async function loadItemshop() {
   try {
     const j = await getJSON('data/itemshop.json?d=' + S.shopDay, { tries: 1, timeout: 15000 });
@@ -505,10 +551,11 @@ function buildSecNav() {
   }
   $('#sdrop').innerHTML = h;
   $('#snavName').textContent = list[0]?.n || '';
+  if (S.view === 'tienda' && list[0]) setSecBg(list[0].bg);
   secIO?.disconnect();
   secIO = new IntersectionObserver(es => {
     const vis = es.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-    if (vis) $('#snavName').textContent = vis.target.dataset.sec;
+    if (vis) { $('#snavName').textContent = vis.target.dataset.sec; const sx = S.secList[+vis.target.dataset.k]; if (sx && S.view === 'tienda') setSecBg(sx.bg); }
   }, { rootMargin: '-130px 0px -70% 0px' });
   $$('.ssec').forEach(x => secIO.observe(x));
 }
@@ -1153,6 +1200,7 @@ function route() {
   pill.style.opacity = i < 0 ? 0 : 1;
   if (i >= 0) { const a = $$('#nav a')[i]; pill.style.width = a.offsetWidth + 'px'; pill.style.transform = `translateX(${a.offsetLeft - 6}px)`; }
   window.scrollTo(0, 0);
+  if (v !== 'tienda') setSecBg(null); else { const n = $('#snavName')?.textContent; const sx = (S.secList || []).find(x => x.n === n) || (S.secList || [])[0]; if (sx && S.filt.sort === 'shop') setSecBg(sx.bg); }
   if (v === 'catalogo') loadCatalog();
   if (v === 'drops') { renderDrops(); loadDrops().then(() => S.view === 'drops' && renderDrops()); if (!S.news) loadNews().then(() => S.view === 'drops' && renderDrops()); }
   if (v === 'favoritos') renderFavs();
@@ -1313,6 +1361,7 @@ addEventListener('online', () => { lastCheck = 0; maybeRefresh(); });
   loadYesterdayFromHistory();
   loadDrops();
   loadHistoryPrices();
+  loadPacks();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     const had = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !S.reloaded) { S.reloaded = true; location.reload(); } });

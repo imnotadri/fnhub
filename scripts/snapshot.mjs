@@ -111,7 +111,14 @@ try {
   const el = j.data?.Catalog?.searchStore?.elements || [];
   console.log('EGS packs: ' + el.length + ' · ' + el.slice(0, 15).map(x => `${x.title} [${x.price?.totalPrice?.fmtPrice?.discountPrice}] ${String(x.effectiveDate || '').slice(0, 10)}→${String(x.expiryDate || '').slice(0, 10)} imgs:${(x.keyImages || []).map(k => k.type).join('/')}`).join(' | '));
   if (j.errors) console.log('EGS errores: ' + JSON.stringify(j.errors).slice(0, 300));
-  if (el.length) await writeFile('data/packs.json', JSON.stringify({ date: new Date().toISOString(), items: el }));
+  const now = Date.now();
+  const img = (x, ...t) => { for (const k of t) { const f = (x.keyImages || []).find(i => i.type === k); if (f) return f.url; } return ''; };
+  const packs = el.filter(x => !/pavos|v-?bucks|unreal editor/i.test(x.title) && (!x.expiryDate || Date.parse(x.expiryDate) > now) && (!x.effectiveDate || Date.parse(x.effectiveDate) <= now))
+    .map(x => ({ id: x.id, t: x.title, d: x.description || '', p: x.price?.totalPrice?.fmtPrice?.discountPrice || '', po: x.price?.totalPrice?.fmtPrice?.originalPrice || '',
+      wide: img(x, 'OfferImageWide', 'featuredMedia', 'Thumbnail'), tall: img(x, 'OfferImageTall', 'CodeRedemption_340x440', 'Thumbnail'),
+      end: x.expiryDate || '', club: /club/i.test(x.title), url: 'https://store.epicgames.com/es-ES/p/' + (x.offerMappings?.[0]?.pageSlug || x.productSlug || x.urlSlug || 'fortnite') }));
+  await writeFile('data/packs.json', JSON.stringify({ date: new Date().toISOString(), items: packs }));
+  console.log('Packs guardados: ' + packs.map(p => p.t).join(' | '));
 } catch (e) { console.error('EGS no disponible:', e.message); }
 
 // diagnóstico: ¿cuántas ofertas traen varias imágenes de estilo para la tarjeta?
