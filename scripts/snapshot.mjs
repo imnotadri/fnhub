@@ -144,32 +144,37 @@ try {
   }
   if (spec) {
     const shopPaths = Object.entries(spec.paths || {}).filter(([k]) => /shop/i.test(k));
-    console.log('Osirion rutas pase/temporada: ' + Object.keys(spec.paths || {}).filter(k => /pass|season|battle|progress|reward/i.test(k)).join(' | '));
-    for (const k of Object.keys(spec.paths || {}).filter(k => /season-pass/.test(k))) console.log('Osirion ' + k + ' params: ' + (Object.values(spec.paths[k])[0]?.parameters || []).map(x => x.name + (x.required ? '*' : '') + (x.schema?.enum ? '[' + x.schema.enum.join('/') + ']' : '')).join(','));
     console.log('Osirion rutas tienda: ' + shopPaths.map(([k, v]) => k + ' ' + Object.keys(v).join('/') + ' params:' + (Object.values(v)[0]?.parameters || []).map(x => x.name).join(',')).join(' | '));
   } else console.log('Osirion: sin especificación JSON');
   const get = async p => { const r = await fetch('https://fnapi.osirion.gg' + p, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)', accept: 'application/json' } }); if (!r.ok) throw new Error(p + ' HTTP ' + r.status); return r.json(); };
   const shape = (v, d = 0) => Array.isArray(v) ? `[${v.length}]${v.length ? shape(v[0], d + 1) : ''}` : v && typeof v === 'object' ? (d > 3 ? '{…}' : '{' + Object.keys(v).slice(0, 30).map(k => k + ':' + shape(v[k], d + 1)).join(',') + '}') : typeof v;
-  try { const j = await get('/v1/season-passes?lang=es'); await writeFile('data/passes.json', JSON.stringify(j));
-    try {
-      const sh2 = (v, d = 0) => Array.isArray(v) ? `[${v.length}]${v.length ? sh2(v[0], d + 1) : ''}` : v && typeof v === 'object' ? (d > 7 ? '{…}' : '{' + Object.keys(v).map(k => k + ':' + sh2(v[k], d + 1)).join(',') + '}') : typeof v;
-      for (const sp of j.seasonPasses || []) {
-        console.log(`PDIAG pase ${sp.modeId} | ${sp.passName} | ${sp.seasonName} | cats=${sp.categories.length} | precio ${sp.price}/${sp.bundlePrice} | niveles ${sp.minLevel}-${sp.maxLevel}`);
-        const cnt = {}; let ents = [];
-        for (const c of sp.categories) { const n = c.pages.reduce((a, p) => a + p.entries.length, 0); console.log(`PDIAG   cat ${c.id} | ${c.title} | ${c.subTitle} | págs ${c.pages.length} | entradas ${n} | img ${c.image ? 'sí' : 'no'}`); for (const p of c.pages) for (const e of p.entries) { ents.push(e); const k = e.type + '/' + e.tileSize + '/' + e.offer?.currency + '/' + (e.offer?.isFreeReward ? 'free' : 'paid'); cnt[k] = (cnt[k] || 0) + 1; } }
-        console.log('PDIAG   tipos ' + JSON.stringify(cnt));
-        if (sp.modeId === 'br') {
-          const keysE = new Set(), keysP = new Set(), keysC = new Set(), keysO = new Set(), keysR = new Set(), keysI = new Set();
-          for (const c of sp.categories) { Object.keys(c).forEach(k => keysC.add(k)); for (const p of c.pages) { Object.keys(p).forEach(k => keysP.add(k)); for (const e of p.entries) { Object.keys(e).forEach(k => keysE.add(k)); Object.keys(e.offer || {}).forEach(k => keysO.add(k)); for (const r of e.rewards || []) { Object.keys(r).forEach(k => keysR.add(k)); Object.keys(r.item || {}).forEach(k => keysI.add(k)); } } } }
-          console.log('PDIAG   claves cat=' + [...keysC] + ' pág=' + [...keysP] + ' entrada=' + [...keysE] + ' oferta=' + [...keysO] + ' recompensa=' + [...keysR] + ' item=' + [...keysI]);
-          const odd = ents.filter(e => e.type !== 'Reward').slice(0, 3); for (const e of odd) console.log('PDIAG   raro ' + JSON.stringify(e).slice(0, 900));
-          const pg = sp.categories[0].pages[0]; console.log('PDIAG   pág0 sin entradas ' + JSON.stringify({ ...pg, entries: undefined }).slice(0, 900));
-          console.log('PDIAG   entrada0 ' + JSON.stringify(sp.categories[0].pages[0].entries[0]).slice(0, 3500));
-          const withReq = ents.find(e => Object.keys(e).some(k => /req|unlock|level|cond/i.test(k))); if (withReq) console.log('PDIAG   con requisito ' + JSON.stringify(withReq).slice(0, 1500));
-          for (const c of sp.categories) console.log(`PDIAG   cat ${c.title}: ` + c.pages.map(p => p.entries.map(e => (e.rewards || []).map(r => (r.item?.name || r.itemId) + '·' + (r.item?.type?.name || '') + (r.quantity > 1 ? '×' + r.quantity : '')).join('+') + '[' + (e.offer?.cost ?? '') + (e.offer?.isFreeReward ? 'G' : '') + ']').join(', ')).join(' || ').slice(0, 1500));
-        }
-      }
-    } catch (e) { console.log('PDIAG error ' + e.message); } console.log('Pases de temporada: ' + (j.seasonPasses || []).map(x => x.passName + ' (' + x.seasonName + ')').join(', ')); } catch (e) { console.log('Pases de temporada: ' + e.message); }
+  // pases de temporada (pase de batalla, LEGO, musical…): datos oficiales vía Osirion
+  try {
+    const j = await get('/v1/season-passes?lang=es');
+    const INTERNAL = /^[A-Z]+ID_\d+_|^[A-Za-z]+_[A-Za-z0-9]+_[A-Za-z0-9]+$/;
+    const rw = r => {
+      const it = r.item || {}, n = it.name || '';
+      if (!n || (INTERNAL.test(n) && !it.type?.name)) return null;
+      const o = { id: it.id || r.itemId, n, t: it.type?.name || '', ti: it.type?.id || '', rar: (it.rarity?.id || '').toLowerCase(), img: it.iconUrl || '', d: it.description || '' };
+      if (r.quantity > 1) o.x = r.quantity;
+      if (it.set?.name) o.set = it.set.name;
+      if (it.series?.name) o.sr = it.series.name;
+      const vs = (it.variants || []).map(v => ({ c: v.name || '', o: (v.options || []).filter(x => x.icon).slice(0, 12).map(x => ({ n: x.name || '', i: x.icon })) })).filter(v => v.o.length > 1);
+      if (vs.length && /character|backpack|pickaxe|glider/.test(o.ti)) o.v = vs.slice(0, 6);
+      return o;
+    };
+    const passes = (j.seasonPasses || []).map(sp => {
+      let cur = '';
+      const cats = (sp.categories || []).map(c => ({ id: c.id, t: c.title || '', sub: c.subTitle || '', img: c.image || '', pages: (c.pages || []).map(pg => (pg.entries || []).map(e => {
+        if (!cur && e.offer?.currency) cur = e.offer.currency;
+        const r = (e.rewards || []).map(rw).filter(Boolean);
+        return { w: e.tileSize === 'Size_2_x_1' ? 2 : 1, q: e.type === 'Quest' ? 1 : 0, f: e.offer?.isFreeReward ? 1 : 0, c: e.offer?.cost ?? null, r };
+      })) }));
+      const sc = sp.streamedContent || {};
+      return { m: sp.modeId, n: sp.passName, s: sp.seasonName, num: sp.seasonNumber, st: sp.seasonStart, en: sp.seasonEnd, until: sc.seasonEndDateTime || null, untilT: sc.seasonEndDateText || '', desc: sc.purchaseDescription || '', p: sp.price, pb: sp.bundlePrice, lp: sp.levelPrice, lpb: sp.levelBundlePrice, lv: [sp.minLevel, sp.maxLevel], cur, cats };
+    }).filter(x => x.cats.length);
+    if (passes.length) { await writeFile('data/passes.json', JSON.stringify({ date: new Date().toISOString(), passes })); console.log('Pases de temporada: ' + passes.map(x => `${x.n} (${x.s}, ${x.cats.length} págs.)`).join(', ')); }
+  } catch (e) { console.log('Pases de temporada: ' + e.message); }
   const shop = await get('/v1/shop/item-shop?lang=es');
   // versión reducida para la app: fotos de cada estilo, enlace, fondos de sección y más vendidos de España
   const slimO = {};
@@ -235,17 +240,6 @@ try {
   for (const x of d.instruments || []) items.push(slim(x, 'instrument'));
   for (const x of d.cars || []) items.push(slim(x, 'car'));
   for (const x of d.legoKits || []) items.push(slim(x, 'legokit'));
-  // diagnóstico del pase de batalla (solo registro)
-  try {
-    const bp = (d.br || []).filter(x => (x.gameplayTags || []).some(t => /battlepass/i.test(t)));
-    const bySeason = {};
-    for (const x of bp) { const k = x.introduction?.backendValue ?? '?'; (bySeason[k] ||= []).push(x); }
-    const ks = Object.keys(bySeason).sort((a, b) => b - a).slice(0, 3);
-    console.log('Pase: ' + bp.length + ' cosméticos con etiqueta de pase; temporadas recientes: ' + ks.map(k => k + '=' + bySeason[k].length).join(', '));
-    for (const k of ks.slice(0, 2)) for (const x of bySeason[k].slice(0, 60)) console.log(`  PASE ${k} | ${x.type?.value} | ${x.name} | ${x.introduction?.text} | ${(x.gameplayTags || []).filter(t => /source|pass|season|tier|page|level/i.test(t)).join(' ')}`);
-    const tagsAll = new Set(); for (const x of bp) for (const t of x.gameplayTags || []) if (/pass/i.test(t)) tagsAll.add(t.replace(/\d+/g, 'N'));
-    console.log('Pase etiquetas: ' + [...tagsAll].join(' | '));
-  } catch (e) { console.log('Pase diag: ' + e.message); }
   await writeFile('data/catalog.json', JSON.stringify({ date: new Date().toISOString(), items }));
   console.log(`Catálogo: ${items.length} cosméticos`);
 } catch (e) { console.error('Catálogo no disponible:', e.message); }

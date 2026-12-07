@@ -1243,8 +1243,108 @@ async function loadHistoryPrices() {
     LS.set('prices', prices); LS.set('pricedDays', [...done].slice(-400));
   } catch { }
 }
+
+/* ================= pase de batalla ================= */
+const PCUR = { AthenaBattleStar: ['★', 'estrella de batalla', 'estrellas de batalla'], JunoSeasonPassCurrency: ['◆', 'punto de pase', 'puntos de pase'], MusicPassNote: ['♪', 'nota', 'notas'] };
+let passLoad = null;
+function loadPasses() {
+  if (S.passes && Date.now() - (S.passesAt || 0) < 30 * 6e4) return Promise.resolve();
+  return passLoad ||= getJSON('data/passes.json?t=' + Date.now(), { tries: 2 })
+    .then(j => { S.passes = j.passes || []; S.passesAt = Date.now(); LS.set('passes', j); })
+    .catch(() => { const c = LS.get('passes', null); S.passes = c?.passes || []; })
+    .finally(() => { passLoad = null; });
+}
+const bpMain = e => e.r.find(x => /character/.test(x.ti)) || e.r.find(x => x.t !== 'Estilo') || e.r[0];
+const bpMystery = e => e.r.length && e.r.every(x => x.n === '???');
+function passStats(P) {
+  let n = 0, free = 0, vb = 0, cost = 0, quests = 0, outfits = 0;
+  for (const c of P.cats) for (const pg of c.pages) for (const e of pg) {
+    if (e.q) { quests++; continue; }
+    if (!e.r.length || bpMystery(e)) continue;
+    n++; if (e.f) free++; cost += e.c || 0;
+    for (const r of e.r) { if (/pavos/i.test(r.n) || r.ti === 'currency') vb += r.x || 0; if (/character/.test(r.ti)) outfits++; }
+  }
+  return { n, free, vb, cost, quests, outfits };
+}
+function bpTile(P, ci, pi, ei) {
+  const e = P.cats[ci].pages[pi][ei], cur = PCUR[P.cur] || ['★', 'punto', 'puntos'];
+  const at = `data-bp="${ci}.${pi}.${ei}"`;
+  if (e.q) return `<div class="bpt q${e.w === 2 ? ' w2' : ''}"><svg><use href="#i-star"/></svg><b>Misión</b><span>Se desbloquea completando misiones</span></div>`;
+  if (!e.r.length) return '';
+  if (bpMystery(e)) return `<div class="bpt mys${e.w === 2 ? ' w2' : ''}"><b>?</b><span>Se revelará más adelante</span>${e.c != null ? `<i class="bpc">${cur[0]} ${e.c}</i>` : ''}</div>`;
+  const m = bpMain(e), more = e.r.length - 1;
+  return `<button class="bpt t-${esc(m.rar || 'common')}${e.w === 2 ? ' w2' : ''}" ${at} aria-label="${esc(m.n)}">
+<img src="${esc(m.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
+${e.f ? '<i class="bpf">GRATIS</i>' : ''}${e.c != null ? `<i class="bpc">${e.c ? `${cur[0]} ${e.c}` : 'Incluido'}</i>` : ''}
+<span class="bpn"><b>${esc(m.x ? `${nf.format(m.x)} ${m.n}` : m.n)}${more > 0 ? ` <em>+${more}</em>` : ''}</b><small>${esc(m.t)}</small></span></button>`;
+}
+function renderPass() {
+  const box = $('#pass'); if (!box) return;
+  if (!S.passes) { box.innerHTML = `<div class="grid" style="margin-top:6px">${'<div class="skel"></div>'.repeat(6)}</div>`; return; }
+  if (!S.passes.length) { box.innerHTML = '<div class="panel"><h2>Sin datos del pase</h2><p>Ahora mismo no se ha podido cargar el pase de esta temporada. Se vuelve a intentar sola en la próxima actualización.</p></div>'; setSecBg(null); return; }
+  const pi = Math.min(S.passI || 0, S.passes.length - 1), P = S.passes[pi];
+  const ci = Math.min(S.passCat || 0, P.cats.length - 1), C = P.cats[ci];
+  const st = passStats(P), cur = PCUR[P.cur] || ['★', 'punto', 'puntos'];
+  const live = P.until && Date.parse(P.until) > Date.now();
+  const words = P.n.split(' '); $('#passH').innerHTML = `${esc(words.slice(0, -1).join(' ') || P.n)} <em>${esc(words.length > 1 ? words.at(-1) : '')}</em>`;
+  const desc = (P.desc || '').split('\n').map(x => x.trim()).filter(Boolean);
+  box.innerHTML = `
+${S.passes.length > 1 ? `<div class="seg" id="passSeg">${S.passes.map((x, k) => `<button data-pass="${k}"${k === pi ? ' class="on"' : ''}>${esc(x.n.replace(/^Pase (de |)/i, '').replace(/^./, c => c.toUpperCase()))}</button>`).join('')}</div>` : ''}
+<section class="bphero">
+  <p class="bpk">${esc(P.n)}${P.num && P.m === 'br' ? ` · temporada ${P.num}` : ''}</p>
+  <h2>${esc(P.s)}</h2>
+  ${live ? `<div class="cdw"><span>Se puede comprar durante</span><b data-pend="${esc(P.until)}">${fmtLeft(Date.parse(P.until) - Date.now())}</b></div><p class="note">Hasta el ${esc(fmtDT(new Date(P.until)))} (hora de España)</p>` : P.untilT ? `<p class="note">${esc(P.untilT)}</p>` : ''}
+  ${desc.length ? `<ul class="bpdesc">${desc.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+  <div class="bpst">
+    <div><b>${nf.format(st.n)}</b><span>recompensas</span></div>
+    <div><b>${nf.format(st.free)}</b><span>gratis</span></div>
+    ${st.vb ? `<div><b>${nf.format(st.vb)}</b><span>paVos dentro</span></div>` : ''}
+    <div><b>${nf.format(P.lv[1])}</b><span>niveles</span></div>
+  </div>
+  <div class="bppr">
+    <div><span>Pase</span><b>${vIcon()} ${nf.format(P.p)}</b></div>
+    ${P.pb ? `<div><span>Lote del pase</span><b>${vIcon()} ${nf.format(P.pb)}</b></div>` : ''}
+    ${P.lp ? `<div><span>Nivel suelto</span><b>${vIcon()} ${nf.format(P.lp)}</b></div>` : ''}
+  </div>
+  ${P.m === 'br' ? `<a class="buyb" href="https://www.fortnite.com/battle-pass?lang=es-ES" target="_blank" rel="noopener">Ver el pase en Fortnite</a>` : ''}
+  <p class="fine">Las recompensas se desbloquean con ${esc(cur[2])} (${esc(cur[0])}), que ganas al subir de nivel jugando. Las marcadas como «Gratis» no necesitan comprar el pase.</p>
+</section>
+${P.cats.length > 1 ? `<h3 class="inc">Páginas del pase</h3><div class="bpcats" id="bpcats">${P.cats.map((c, k) => `<button class="bpcat${k === ci ? ' on' : ''}" data-bpcat="${k}"><img src="${esc(c.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0"><span><small>${esc(c.sub)}</small><b>${esc(c.t)}</b></span></button>`).join('')}</div>` : ''}
+<div class="bppage">
+  ${P.cats.length > 1 ? `<h3 class="inc">${esc(C.t)}</h3>` : '<h3 class="inc">Recompensas</h3>'}
+  ${C.pages.map((pg, k) => `${C.pages.length > 1 ? `<p class="bppn">Página ${k + 1} de ${C.pages.length}</p>` : ''}<div class="bpgrid">${pg.map((_, ei) => bpTile(P, ci, k, ei)).join('')}</div>`).join('')}
+</div>
+<p class="attr">Datos oficiales del juego vía Osirion · se actualizan solos cada día</p>`;
+  setSecBg({ k: 'bp-' + P.m + '-' + C.id, th: 'glow', c1: '#3b2a9a', c2: '#7b3cff', c3: '#0d0a2a', img: C.img });
+  const on = $('#bpcats .on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - 16;
+}
+function openPassItem(ci, pi, ei) {
+  const P = S.passes[Math.min(S.passI || 0, S.passes.length - 1)], e = P.cats[ci]?.pages[pi]?.[ei]; if (!e || !e.r.length) return;
+  const m = bpMain(e), cur = PCUR[P.cur] || ['★', 'punto', 'puntos'];
+  const slides = [{ n: m.n, img: m.img }];
+  for (const r of e.r) if (r !== m && r.img) slides.push({ n: r.n, img: r.img });
+  for (const v of m.v || []) for (const o of v.o) if (slides.length < 30 && !slides.some(x => x.img === o.i)) slides.push({ n: `${v.c} · ${o.n}`, img: o.i });
+  const how = e.f ? 'Recompensa gratuita: no hace falta comprar el pase.' : e.c === 0 ? 'Se consigue al desbloquear esta página del pase.' : e.c != null ? `Cuesta ${e.c} ${e.c === 1 ? cur[1] : cur[2]}.` : '';
+  openSheet(`<div class="pg" style="--c1:#3b2a9a;--c3:#100c33">
+<div class="pgbar"><button class="back" data-close aria-label="Volver al pase">‹ <span>Pase</span></button><b class="pgbt">${esc(m.n)}</b></div>
+<div class="pgh"><div class="typeln">${m.sr ? `<span class="ser">${esc(m.sr)}</span>` : ''}<span class="typ">${esc(m.t)}</span></div>
+<h1 class="pgt">${esc(m.x ? `${nf.format(m.x)} ${m.n}` : m.n)}</h1>${e.f ? '<div class="tgs static"><span class="tg g">Gratis</span></div>' : ''}</div>
+${stageHTML('stb', slides, 'i', false)}
+<div class="pgbody">
+${m.d ? `<p class="dtxt">${esc(m.d)}</p>` : ''}
+${m.set ? `<p class="dtxt">Parte del set ${esc(m.set)}.</p>` : ''}
+${how ? `<p class="fine">${esc(how)} Página «${esc(P.cats[ci].t)}» de ${esc(P.n.toLowerCase())}.</p>` : ''}
+${e.r.length > 1 ? `<h3 class="inc">Incluye</h3><div class="incg">${e.r.map(r => `<div class="inct"><img src="${esc(r.img)}" alt="" loading="lazy"><span class="it">${esc(r.t)}</span><b>${esc(r.n)}</b></div>`).join('')}</div>` : ''}
+${m.ti !== 'currency' && !/pavos/i.test(m.n) ? actionsHTML(m.id) : ''}
+</div></div>`, 'page');
+  S.stageCaps = { stb: slides.map(x => x.n) };
+  bindStages();
+  const box = $('.sheet .box'), bar = $('.sheet .pgbar');
+  if (box && bar) { let on = false; box.addEventListener('scroll', () => { const v = box.scrollTop > 60; if (v !== on) { on = v; bar.classList.toggle('sc', v); } }, { passive: true }); }
+}
+
 /* ================= navegación ================= */
-const MAIN = ['tienda', 'catalogo', 'drops', 'favoritos', 'noticias'];
+const MAIN = ['tienda', 'pase', 'catalogo', 'drops', 'favoritos', 'noticias'];
 const ALL = [...MAIN, 'calculadora', 'historial', 'ajustes'];
 function route() {
   const v = ALL.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tienda';
@@ -1256,6 +1356,7 @@ function route() {
 
   window.scrollTo(0, 0);
   if (v !== 'tienda') setSecBg(null); else { const n = $('#snavName')?.textContent; const sx = (S.secList || []).find(x => x.n === n) || (S.secList || [])[0]; if (sx && S.filt.sort === 'shop') setSecBg(sx.bg); }
+  if (v === 'pase') { renderPass(); loadPasses().then(() => S.view === 'pase' && renderPass()); }
   if (v === 'catalogo') loadCatalog();
   if (v === 'drops') { renderDrops(); loadDrops().then(() => S.view === 'drops' && renderDrops()); if (!S.news) loadNews().then(() => S.view === 'drops' && renderDrops()); }
   if (v === 'favoritos') renderFavs();
@@ -1291,6 +1392,9 @@ document.addEventListener('click', async e => {
   const t = e.target;
   const fav = t.closest('[data-fav]');
   if (fav) { e.stopPropagation(); const on = toggleFlag(fav.dataset.fav, 'f'); fav.classList.toggle('on', on); fav.classList.remove('pop'); void fav.offsetWidth; fav.classList.add('pop'); return; }
+  const pz = t.closest('[data-pass]'); if (pz) { S.passI = +pz.dataset.pass; S.passCat = 0; renderPass(); return; }
+  const pc = t.closest('[data-bpcat]'); if (pc) { S.passCat = +pc.dataset.bpcat; renderPass(); const pgEl = $('.bppage'); if (pgEl) window.scrollTo({ top: pgEl.getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' }); return; }
+  const bp = t.closest('[data-bp]'); if (bp) { const [ci, pi, ei] = bp.dataset.bp.split('.').map(Number); openPassItem(ci, pi, ei); return; }
   const buy = t.closest('[data-buy]'); if (buy) { try { navigator.clipboard.writeText(buy.dataset.buy).then(() => toast('Nombre copiado para buscarlo')).catch(() => { }); } catch { } return; }
   const sn = t.closest('[data-sl]');
   if (sn) { const st = sn.closest('.stage'); if (st) { const sl = st.querySelector('.slides'); stageGo(st, Math.round(sl.scrollLeft / sl.clientWidth) + +sn.dataset.sl); } else { const sl = $('.sheet .slides'); sl.scrollBy({ left: sl.clientWidth * +sn.dataset.sl, behavior: 'smooth' }); } return; }
@@ -1367,6 +1471,7 @@ document.addEventListener('input', e => {
 function tick() {
   const now = Date.now(), nx = nextRotation(now), s = Math.max(0, Math.floor((nx - now) / 1000));
   for (const el of document.querySelectorAll('[data-end]')) { const ms = Date.parse(el.dataset.end) - now; if (ms <= 0 && !el.dataset.done) { el.dataset.done = 1; loadDrops().then(() => { dropBanner(); if (S.view === 'drops') renderDrops(); }); } el.textContent = fmtLeft(ms); }
+  for (const el of document.querySelectorAll('[data-pend]')) el.textContent = fmtLeft(Date.parse(el.dataset.pend) - now);
   $('#cd').textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(v => String(v).padStart(2, '0')).join(':');
 }
 setInterval(tick, 1000); tick();
