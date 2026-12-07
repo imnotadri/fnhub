@@ -41,5 +41,14 @@ jobs:
         with:
           path: .
       - uses: actions/configure-pages@v5
+      - name: Espera a que GitHub registre la web subida
+        run: sleep 20
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Reintento de publicación
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
