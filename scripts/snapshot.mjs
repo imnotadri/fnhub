@@ -126,6 +126,11 @@ try {
   const fa = JSON.parse(await readFile('data/shop-latest.json', 'utf8'));
   const es = fa.data?.entries || [];
   const multi = es.filter(e => ((e.newDisplayAsset?.materialInstances || []).length + (e.newDisplayAsset?.renderImages || []).length) > 1);
+  const outfits = es.filter(e => !e.bundle && (e.brItems || [])[0]?.type?.value === 'outfit');
+  const withVar = outfits.filter(e => (e.brItems[0].variants || []).some(v => (v.options || []).filter(o => o.image).length > 1));
+  const ex = withVar[0]?.brItems[0];
+  console.log('Trajes sueltos: ' + outfits.length + ' · con estilos con imagen: ' + withVar.length + ' · sin variantes en la tienda: ' + outfits.filter(e => !e.brItems[0].variants).length + (ex ? ' · ejemplo ' + ex.name + ': ' + JSON.stringify(ex.variants.map(v => ({ ch: v.channel, n: v.options.length, img: v.options.filter(o => o.image).length }))) : ''));
+  const anyItem = outfits[0]?.brItems[0]; if (anyItem) console.log('Claves de un traje en la tienda: ' + Object.keys(anyItem).join(',') + ' · images: ' + Object.keys(anyItem.images || {}).join(','));
   const bySec = {}; for (const e of es) { const n = (e.layout?.name || '-').trim(); bySec[n] = bySec[n] || (e.layout?.background ? 'sí' : 'no'); }
   console.log('Fondos por sección: ' + Object.entries(bySec).map(([n, v]) => n + '=' + v).join(' | '));
   console.log('Tarjetas con varias imágenes: ' + multi.length + ' de ' + es.length + ' · ejemplo: ' + (multi[0] ? JSON.stringify({ name: multi[0].bundle?.name || multi[0].brItems?.[0]?.name, mi: (multi[0].newDisplayAsset.materialInstances || []).map(m => Object.keys(m.images || {})), ri: (multi[0].newDisplayAsset.renderImages || []).map(r => r.productTag) }) : '-'));
