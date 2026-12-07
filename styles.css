@@ -631,3 +631,16 @@ body{background:transparent}
 .carousel::-webkit-scrollbar{display:none}
 .carousel .tile{scroll-snap-align:start;grid-column:auto!important}
 @media(min-width:900px){.carousel{grid-auto-columns:420px;grid-template-rows:300px}}
+
+/* menú inferior: la pastilla va en el propio botón activo (sin cálculos que fallen) */
+.nav .pill{display:none}
+.nav a.on{background:linear-gradient(135deg,var(--yellow),#ffb703);box-shadow:0 6px 22px rgba(255,214,10,.45);color:#1a1200}
+/* aire entre la cabecera y el contenido de la tienda */
+#v-tienda{padding-top:16px}
+#dropBanner .banner,#wishBanner .banner{margin-bottom:12px}
+/* barrido diagonal con destello entre estilos */
+.tile .ti.wipe{animation:wipe .8s cubic-bezier(.55,0,.25,1) forwards;clip-path:polygon(0 0,0 0,0 0,0 0)}
+@keyframes wipe{0%{clip-path:polygon(0 0,0 0,0 0,0 0)}100%{clip-path:polygon(0 0,240% 0,0 240%,0 240%)}}
+.tile .wipe-shine{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.55) 48%,rgba(255,255,255,.9) 50%,rgba(255,255,255,.55) 52%,transparent 60%);background-size:300% 300%;animation:wshine .8s cubic-bezier(.55,0,.25,1) forwards;mix-blend-mode:screen}
+@keyframes wshine{0%{background-position:100% 100%;opacity:1}85%{opacity:1}100%{background-position:0% 0%;opacity:0}}
+@media (prefers-reduced-motion:reduce){.tile .ti.wipe{animation:none;clip-path:none}.tile .wipe-shine{display:none}}

@@ -513,9 +513,19 @@ function watchCycles() {
   cycT = setInterval(() => {
     if (document.hidden || S.view !== 'tienda') return;
     for (const t of cycVis) {
-      const img = t.querySelector('.ti.cyc'); if (!img) continue;
+      const img = t.querySelector('.ti.cyc'); if (!img || t._busy) continue;
       const k = (t._k + 1) % t._fr.length, src = t._fr[k];
-      const pre = new Image(); pre.onload = () => { t._k = k; img.src = src; }; pre.onerror = () => { t._k = k; }; pre.src = src;
+      const pre = new Image();
+      pre.onload = () => {
+        t._k = k; t._busy = true;
+        const nx = img.cloneNode(); nx.src = src; nx.classList.add('wipe'); nx.removeAttribute('loading');
+        const sh = document.createElement('i'); sh.className = 'wipe-shine';
+        img.after(nx, sh);
+        const done = () => { img.src = src; nx.remove(); sh.remove(); t._busy = false; };
+        nx.addEventListener('animationend', done, { once: true });
+        setTimeout(() => { if (t._busy) done(); }, 1500);
+      };
+      pre.onerror = () => { t._k = k; }; pre.src = src;
     }
   }, 3000);
 }
@@ -1243,9 +1253,7 @@ function route() {
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
   const i = MAIN.indexOf(v);
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
-  const pill = $('#pill');
-  pill.style.opacity = i < 0 ? 0 : 1;
-  if (i >= 0) { const a = $$('#nav a')[i]; pill.style.width = a.offsetWidth + 'px'; pill.style.transform = `translateX(${a.offsetLeft - 6}px)`; }
+
   window.scrollTo(0, 0);
   if (v !== 'tienda') setSecBg(null); else { const n = $('#snavName')?.textContent; const sx = (S.secList || []).find(x => x.n === n) || (S.secList || [])[0]; if (sx && S.filt.sort === 'shop') setSecBg(sx.bg); }
   if (v === 'catalogo') loadCatalog();
@@ -1257,7 +1265,7 @@ function route() {
   if (v === 'ajustes') renderSettings();
 }
 addEventListener('hashchange', route);
-addEventListener('resize', () => { const i = MAIN.indexOf(S.view); if (i >= 0) { const a = $$('#nav a')[i]; $('#pill').style.width = a.offsetWidth + 'px'; $('#pill').style.transform = `translateX(${a.offsetLeft - 6}px)`; } });
+
 
 function openMenu() {
   const it = [['calculadora', 'i-calc', 'Calculadora de paVos', 'Cuánto te queda y qué te puedes comprar'], ['historial', 'i-hist', 'Historial de tiendas', 'Rotaciones guardadas día a día'],
