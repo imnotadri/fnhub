@@ -225,14 +225,15 @@ try {
       for (const u of [...new Set(all.map(r => r.ri))]) {
         try {
           const buf = Buffer.from(await (await fetch(u)).arrayBuffer());
-          const { data, info } = await sharp(buf).resize(32, 32, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-          const L = []; for (let k = 0; k < data.length; k += info.channels) L.push(0.299 * data[k] + 0.587 * data[k + 1] + 0.114 * data[k + 2]);
-          const m = L.reduce((a, b) => a + b, 0) / L.length, sd = Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length);
-          verdict.set(u, sd);
+          // detalle: diferencia media entre píxeles vecinos (un degradado o color liso da casi 0; un dibujo, bordes)
+          const N = 64, { data, info } = await sharp(buf).resize(N, N, { fit: 'fill' }).flatten({ background: '#000' }).raw().toBuffer({ resolveWithObject: true });
+          const L = (x, y) => { const k = (y * N + x) * info.channels; return 0.299 * data[k] + 0.587 * data[k + 1] + 0.114 * data[k + 2]; };
+          let e = 0, c = 0; for (let y = 0; y < N - 1; y++) for (let x = 0; x < N - 1; x++) { e += Math.abs(L(x, y) - L(x + 1, y)) + Math.abs(L(x, y) - L(x, y + 1)); c += 2; }
+          verdict.set(u, e / c);
         } catch { verdict.set(u, -1); }
       }
-      let drop = 0; for (const r of all) { const sd = verdict.get(r.ri); if (sd >= 0 && sd < 12) { delete r.ri; delete r.bn; delete r.bt; drop++; } }
-      console.log(`Imágenes de estilo analizadas: ${verdict.size} · lisas descartadas en ${drop} fichas · ejemplos: ` + [...verdict].slice(0, 6).map(([u, sd]) => u.split('/').pop() + '=' + Math.round(sd)).join(', '));
+      let drop = 0; for (const r of all) { const sd = verdict.get(r.ri); if (sd >= 0 && sd < 3.5) { delete r.ri; delete r.bn; delete r.bt; drop++; } }
+      console.log(`Imágenes de estilo analizadas: ${verdict.size} · sin detalle (muestras) descartadas en ${drop} fichas · detalle: ` + [...verdict].sort((a, b) => a[1] - b[1]).filter((_, k, A) => k < 5 || k > A.length - 6).map(([u, sd]) => u.split('/').pop().replace(/\.(webp|png)$/, '') + '=' + sd.toFixed(1)).join(', '));
     } catch (e) { console.log('Análisis de imágenes no disponible: ' + e.message + ' · se descartan todas por seguridad'); for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ri && /_Color_/i.test(r.ri)) { delete r.ri; delete r.bn; delete r.bt; } }
     // recreación de los estilos de color: Epic solo publica una muestra de color, así que se tiñe la imagen real
     // de cada objeto con el color exacto de esa muestra (conservando sombras y brillos)
@@ -289,7 +290,7 @@ try {
     } catch (e) { console.log('Recreaciones de estilos de color: ' + e.message); }
     // vídeo de cada traje del pase (para ver sus estilos de verdad)
     try {
-      const outs = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (/character/.test(r.ti) && !outs.includes(r)) outs.push(r);
+      const outs = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (/^character_/i.test(r.id) && r.ti !== 'varianttoken' && !outs.some(o => o.id === r.id)) outs.push(r);
       let nv = 0;
       for (const r of outs.slice(0, 40)) { try { const q = await fetch(`${API}/v2/cosmetics/br/${encodeURIComponent(r.id)}?language=es`); if (!q.ok) continue; const v = (await q.json()).data?.showcaseVideo; if (v) { r.vid = v; nv++; } } catch { } }
       console.log(`Vídeos de trajes del pase: ${nv}/${outs.length}`);
