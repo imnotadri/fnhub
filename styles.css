@@ -795,3 +795,26 @@ body{background:transparent}
 .vtstage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:18px 10px 52px}
 .vtchip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.6);font:800 14px "BW";white-space:nowrap}
 .vtchip .swd{width:16px;height:16px;--sw:inherit}
+
+/* ===== revisión: carruseles, sombras y legibilidad ===== */
+/* carruseles: la primera tarjeta encaja con margen y las sombras no se cortan */
+.carousel{scroll-padding-inline:max(16px,4vw);padding:6px max(16px,4vw) 34px;margin-bottom:-28px}
+.bpcats,.thumbs,.chips,.stats,.styles,.seg{scroll-padding-inline:16px}
+/* Safari recortaba la sombra en forma de caja con content-visibility en cada tarjeta */
+.tile,.card{content-visibility:visible;contain-intrinsic-size:none}
+.grid{contain:layout}
+.cchunk{content-visibility:auto;contain-intrinsic-size:auto 2400px;padding-bottom:30px;margin-bottom:-18px}
+/* fondo: fuera de la tienda se ve el cielo, sin restos de la última sección */
+#secbg{transition:opacity .5s ease}
+body:not(.has-secbg) #secbg{opacity:0}
+/* pestañas y textos secundarios con más contraste */
+.seg{background:rgba(8,6,28,.62);border-color:rgba(255,255,255,.14)}
+.seg button{color:#cfcaf3}
+.note{color:#bdb7e6}
+.colnote{color:#c9c4ee}
+.colw{width:86px}
+.src{margin:8px 0 0;padding-left:18px;display:grid;gap:6px;color:var(--mute);font-size:14px}
+.src a{color:#8fd8ff}
+.colsrc{padding:8px 12px 8px 0;margin:2px 0 -6px}
+.bphero h2{font-size:clamp(28px,7.6vw,46px)}
+.bphero h2,.stitle,.pgt,.dtitle,.colt h3,.bpsh h3,.vh h1{text-wrap:balance}

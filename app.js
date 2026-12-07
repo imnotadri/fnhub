@@ -21,6 +21,7 @@ const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 const utcDay = d => { const x = new Date(d); return isNaN(x) ? '' : x.toISOString().slice(0, 10); };
 const dayMs = d => Date.parse(d + 'T00:00:00Z');
 const diffDays = (a, b) => Math.round((dayMs(b) - dayMs(a)) / 864e5);
+const cap1 = t => t ? t[0].toUpperCase() + t.slice(1) : t;
 const fmtDay = d => d ? fDate.format(new Date(d + 'T12:00:00Z')) : '—';
 const fmtDT = d => d ? `${fShort.format(d)}, ${fTime.format(d)}` : '—';
 const vb = '<svg class="vb" aria-hidden="true"><use href="#i-vb"/></svg>';
@@ -338,10 +339,10 @@ ${st.o ? '<span class="own">LO TENGO</span>' : st.w ? '<span class="wish">LO QUI
 /* ===== rareza y cuándo vuelve (según el historial de la tienda) ===== */
 const addDay = (d, n) => new Date(dayMs(d) + n * 864e5).toISOString().slice(0, 10);
 function runsOf(h) { const r = []; for (const d of h) { const L = r[r.length - 1]; if (L && diffDays(L.b, d) <= 2) L.b = d; else r.push({ a: d, b: d }); } return r; }
-function rarityInfo(h, ref) {
+function rarityInfo(h, ref, notInShop) {
   if (!h || !h.length) return null;
   ref = ref || S.shopDay || utcDay(Date.now());
-  const runs = runsOf(h.filter(d => d <= ref)); if (!runs.length) return null;
+  const runs = runsOf(h.filter(d => notInShop ? d < ref : d <= ref)); if (!runs.length) return null;
   const L = runs[runs.length - 1], inShop = diffDays(L.b, ref) <= 0;
   const gaps = []; for (let i = 1; i < runs.length; i++) gaps.push(diffDays(runs[i - 1].b, runs[i].a));
   const away = inShop ? (gaps.length ? gaps[gaps.length - 1] : null) : diffDays(L.b, ref);
@@ -384,7 +385,7 @@ function lastSeenLine(it, inShop) {
   if (l === null) return '';
   if (!l) return '<span class="out">Nunca en tienda</span>';
   const d = diffDays(l, S.shopDay || utcDay(Date.now()));
-  const ri = col[it.id]?.w ? rarityInfo(it.h) : null;
+  const ri = col[it.id]?.w ? rarityInfo(it.h, null, true) : null;
   const tip = ri?.est ? (ri.overdue ? '<span class="out est">Ya le toca volver</span>' : `<span class="out est">≈ vuelve a ${esc(approxDay(ri.est))}</span>`) : '';
   return `<span class="out" title="Última vez en tienda: ${esc(fmtDay(l))}">↺ ${d <= 1 ? 'Ayer' : d < 60 ? `Hace ${d} días` : esc(fMonth.format(new Date(l + 'T12:00:00Z')))}</span>${tip}`;
 }
@@ -583,6 +584,7 @@ function setSecBg(bg) {
   a.dataset.k = key;
   const layers = a.children, next = layers[a.dataset.f === '1' ? 0 : 1], prev = layers[a.dataset.f === '1' ? 1 : 0];
   a.dataset.f = a.dataset.f === '1' ? '0' : '1';
+  if (!bg) { next.className = ''; next.innerHTML = ''; next.style.cssText = ''; }
   if (bg) {
     next.className = 'sb-' + bg.th;
     next.style.cssText = `--c1:${bg.c1};--c2:${bg.c2};--c3:${bg.c3}`;
@@ -639,7 +641,7 @@ function indexItemshop() {
 const buyUrl = o => o?.osi?.u ? o.osi.u + (o.osi.u.includes('?') ? '&' : '?') + 'lang=es-ES' : o?.ish?.url ? o.ish.url + (o.ish.url.includes('?') ? '&' : '?') + 'lang=es-ES' : 'https://www.fortnite.com/item-shop?lang=es-ES';
 
 /* barra fija con la sección actual y desplegable de secciones */
-let secIO = null;
+
 function buildSecNav() {
   const list = S.secList || [];
   let h = '', k = 0;
@@ -653,13 +655,21 @@ function buildSecNav() {
   $('#sdrop').innerHTML = h;
   $('#snavName').textContent = list[0]?.n || '';
   if (S.view === 'tienda' && list[0]) setSecBg(list[0].bg);
-  secIO?.disconnect();
-  secIO = new IntersectionObserver(es => {
-    const vis = es.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-    if (vis) { $('#snavName').textContent = vis.target.dataset.sec; const sx = S.secList[+vis.target.dataset.k]; if (sx && S.view === 'tienda') setSecBg(sx.bg); }
-  }, { rootMargin: '-130px 0px -70% 0px' });
-  $$('.ssec').forEach(x => secIO.observe(x));
+  S.curSec = null; syncSec();
 }
+// sección actual: la última cuyo título ya pasó bajo la barra (también arriba del todo)
+function syncSec() {
+  secTick = 0;
+  if (S.view !== 'tienda') return;
+  const secs = document.querySelectorAll('#shop .ssec'); if (!secs.length) return;
+  let cur = secs[0];
+  for (const x of secs) { if (x.getBoundingClientRect().top <= 150) cur = x; else break; }
+  if (cur === S.curSec) return;
+  S.curSec = cur; $('#snavName').textContent = cur.dataset.sec;
+  const sx = S.secList?.[+cur.dataset.k]; if (sx && S.filt.sort === 'shop') setSecBg(sx.bg);
+}
+let secTick = 0;
+addEventListener('scroll', () => { if (!secTick) secTick = requestAnimationFrame(syncSec); }, { passive: true });
 
 function goneToday() {
   const y = new Date(dayMs(S.shopDay) - 864e5).toISOString().slice(0, 10);
@@ -754,7 +764,7 @@ function openOffer(o) {
 ${hasVid ? '<div class="mtabs"><button class="on" data-mt="i">Imágenes</button><button data-mt="v">Vídeo</button></div>' : ''}
 ${stageHTML('sti', gal, 'i', false)}${hasVid ? stageHTML('stv', vids, 'v', true) : ''}
 <div class="pgbody">
-${o.m.k === 'track' && !o.isB ? `<div class="tinfo"><span>Pista de improvisación</span>${o.m.yr ? `<span>${esc(o.m.yr)}</span>` : ''}${o.m.dur ? `<span>${fmtDur(o.m.dur)}</span>` : ''}</div><p class="dtxt">${esc(o.m.art)}${o.m.d && o.m.d !== o.m.art ? '' : ''}</p>` : ''}
+${o.m.k === 'track' && !o.isB ? `<div class="tinfo"><span>Pista de improvisación</span>${o.m.yr ? `<span>${esc(o.m.yr)}</span>` : ''}${o.m.dur ? `<span>${fmtDur(o.m.dur)}</span>` : ''}</div>${o.m.art && !(o.m.d || '').includes(o.m.art) ? `<p class="dtxt">${esc(o.m.art)}</p>` : ''}` : ''}
 ${desc.map(t => `<p class="dtxt">${esc(t)}</p>`).join('')}
 ${outTxt ? `<p class="fine">${esc(outTxt)}</p>` : ''}
 ${bigPrice(o)}
@@ -862,7 +872,7 @@ ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
 ${actionsHTML(it.id)}
 ${inShop ? `<div class="two"><a class="wide buy" href="${esc(buyUrl(inShop))}" target="_blank" rel="noopener"${inShop.ish?.url ? '' : ` data-buy="${esc(it.n)}"`}>Comprar en Fortnite</a><button class="wide ghost" data-goto="${esc(inShop.key)}">Ver oferta</button></div>` : ''}
 ${mediaHTML(it, [])}
-${h.length ? rareHTML(rarityInfo(h), inShop?.out) : ''}
+${h.length ? rareHTML(rarityInfo(h, null, !inShop), inShop?.out) : ''}
 <div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
 <div class="h3">Historial en la tienda</div>${histHTML(h)}
 ${it.v ? stylesHTML(it.v) : ''}
@@ -1044,11 +1054,11 @@ function renderCatalog(reset) {
     else l.sort((a, b) => (b.added || '').localeCompare(a.added || ''));
     S.clist = l; S.cshown = 0;
     $('#ccount').innerHTML = l.length !== S.cat.length ? `<b>${nf.format(l.length)}</b> de ${nf.format(S.cat.length)}` : '';
-    $('#catalog').innerHTML = l.length ? '<div class="grid sm" id="cgrid"></div><div id="csent" style="height:1px"></div>' : '<div class="empty"><b>Sin resultados</b>Prueba con otra búsqueda o quita filtros.</div>';
+    $('#catalog').innerHTML = l.length ? '<div id="cgrid"></div><div id="csent" style="height:1px"></div>' : '<div class="empty"><b>Sin resultados</b>Prueba con otra búsqueda o quita filtros.</div>';
   }
   const g = $('#cgrid'); if (!g) return;
   const next = S.clist.slice(S.cshown, S.cshown + 72);
-  g.insertAdjacentHTML('beforeend', next.map(x => itemCard(x)).join(''));
+  g.insertAdjacentHTML('beforeend', `<div class="grid sm cchunk">${next.map(x => itemCard(x)).join('')}</div>`);
   S.cshown += next.length;
   observeCards(g);
   if (catIO && $('#csent')) { catIO.disconnect(); if (S.cshown < S.clist.length) catIO.observe($('#csent')); }
@@ -1249,7 +1259,7 @@ async function renderHist() {
   for (const d of Object.keys(snaps)) if (!days.some(x => x.d === d)) days.push({ d, n: snaps[d].length, src: 'loc' });
   days.sort((a, b) => b.d.localeCompare(a.d));
   if (!days.length) { box.innerHTML = '<div class="empty"><b>Aún no hay historial</b>Cada día la app guarda la tienda. Vuelve mañana para comparar.</div>'; return; }
-  box.innerHTML = `<p class="note" style="margin:0 0 12px">${plural(days.length, 'tienda guardada', 'tiendas guardadas')}. Toca un día para ver qué se vendió.</p><div class="rows">${days.map(x => `<div class="row" data-hday="${esc(x.d)}" data-src="${x.src}" role="button" tabindex="0"><div class="tx"><b style="text-transform:capitalize">${esc(fLong.format(new Date(x.d + 'T12:00:00Z')))}</b><small>${plural(x.n, 'artículo', 'artículos')}</small></div><span class="pr">Ver</span></div>`).join('')}</div>`;
+  box.innerHTML = `<p class="note" style="margin:0 0 12px">${plural(days.length, 'tienda guardada', 'tiendas guardadas')}. Toca un día para ver qué se vendió.</p><div class="rows">${days.map(x => `<div class="row" data-hday="${esc(x.d)}" data-src="${x.src}" role="button" tabindex="0"><div class="tx"><b>${esc(cap1(fLong.format(new Date(x.d + 'T12:00:00Z'))))}</b><small>${plural(x.n, 'artículo', 'artículos')}</small></div><span class="pr">Ver</span></div>`).join('')}</div>`;
 }
 async function openHistDay(d, src) {
   let list = LS.get('snaps', {})[d];
@@ -1280,8 +1290,15 @@ ${perm === 'granted' ? '<p style="color:var(--green);font-weight:700;margin-top:
 <button class="wide ghost" data-restore style="margin-top:8px">Restaurar colección</button>
 <button class="wide ghost" data-clear style="margin-top:8px">Borrar caché de datos (no borra tu colección)</button></div>
 <div class="panel"><h2>Acerca de</h2><p>FN Hub es una app personal y no oficial. No está afiliada, patrocinada ni aprobada por Epic Games. Fortnite es una marca de Epic Games, Inc.</p>
-<p>Datos de la tienda, el catálogo, las noticias y las filtraciones: <a href="https://fortnite-api.com" target="_blank" rel="noopener">Fortnite-API</a>. Estado de servidores: <a href="https://status.epicgames.com" target="_blank" rel="noopener">Epic Games Public Status</a>. Imágenes oficiales de los cosméticos servidas por Fortnite-API.</p>
-<p class="note">Versión 1.0</p></div>`;
+<p>De dónde salen los datos:</p>
+<ul class="src">
+<li><a href="https://fortnite-api.com" target="_blank" rel="noopener">Fortnite-API</a>: tienda, catálogo, historial, noticias y filtraciones.</li>
+<li><a href="https://itemshop.gg" target="_blank" rel="noopener">itemshop.gg</a>: orden exacto de la tienda y enlaces de compra (Data from itemshop.gg).</li>
+<li><a href="https://fnapi.osirion.gg" target="_blank" rel="noopener">Osirion</a>: fondos de sección, estilos, lo más vendido en España y pases de temporada.</li>
+<li><a href="https://store.epicgames.com/es-ES/p/fortnite" target="_blank" rel="noopener">Epic Games Store</a>: packs de pago en euros.</li>
+<li><a href="https://status.epicgames.com" target="_blank" rel="noopener">Epic Games Public Status</a>: estado de servidores.</li>
+</ul>
+<p class="note">Versión 2.0</p></div>`;
   if (ios && !standalone && location.hash === '#ajustes' && S.wantInstall) $('#install').scrollIntoView();
 }
 
@@ -1308,7 +1325,7 @@ async function loadCollabs() {
   catch { S.collabs = LS.get('collabs', null) || { items: [] }; }
 }
 const todayES = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
-const fDayLong = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const fDayShort = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
 function collabsHTML() {
   const C = S.collabs || { items: [] }, today = todayES();
   const items = (C.items || []).filter(x => !x.date || x.date >= today);
@@ -1318,7 +1335,7 @@ function collabsHTML() {
     const n = x.date ? days(x.date) : null;
     const when = x.date ? (n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : `En ${n} días`) : (x.status || 'Próximamente');
     return `<article class="colc${n === 0 ? ' today' : ''}${x.status ? ' doubt' : ''}">
-<div class="colw"><b${when.length > 8 ? ' class="sm"' : ''}>${esc(when)}</b>${x.date ? `<span>${esc(fDayLong.format(new Date(x.date + 'T12:00:00Z')))}</span>` : '<span>Sin fecha anunciada</span>'}</div>
+<div class="colw"><b${when.length > 8 ? ' class="sm"' : ''}>${esc(when)}</b>${x.date ? `<span>${esc(fDayShort.format(new Date(x.date + 'T12:00:00Z')))}</span>` : '<span>Sin fecha</span>'}</div>
 <div class="colt">${x.name !== x.who || x.kind ? `<p class="colf">${esc(x.name)}${x.kind === 'uefn' ? ' · <em>para creadores</em>' : ''}</p>` : ''}<h3>${esc(x.who)}</h3><p>${esc(x.what)}</p>
 <a class="colsrc" href="${esc(x.src)}" target="_blank" rel="noopener">Fuente</a></div></article>`;
   };
@@ -1398,7 +1415,7 @@ ${S.passes.length > 1 ? `<div class="seg" id="passSeg">${S.passes.map((x, k) => 
   <div class="bpst">
     <div><b>${nf.format(st.n)}</b><span>recompensas</span></div>
     <div><b>${nf.format(st.free)}</b><span>gratis</span></div>
-    ${st.vb ? `<div><b>${nf.format(st.vb)}</b><span>paVos dentro</span></div>` : ''}
+    ${st.vb ? `<div><b>${nf.format(st.vb)}</b><span>paVos</span></div>` : ''}
     <div><b>${nf.format(P.lv[1])}</b><span>niveles</span></div>
   </div>
   <div class="bppr">
@@ -1463,13 +1480,15 @@ const ALL = [...MAIN, 'calculadora', 'historial', 'ajustes'];
 function route() {
   const v = ALL.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tienda';
   if (S.view === v) return;
+  if (S.view) (S.scrollAt ||= {})[S.view] = scrollY;
   S.view = v; closeSheet();
   $$('.view').forEach(x => x.classList.toggle('on', x.id === 'v-' + v));
   const i = MAIN.indexOf(v);
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
 
-  window.scrollTo(0, 0);
-  if (v !== 'tienda') setSecBg(null); else { const n = $('#snavName')?.textContent; const sx = (S.secList || []).find(x => x.n === n) || (S.secList || [])[0]; if (sx && S.filt.sort === 'shop') setSecBg(sx.bg); }
+  const back = v === 'tienda' || v === 'catalogo' ? (S.scrollAt?.[v] || 0) : 0;
+  window.scrollTo(0, back);
+  if (v !== 'tienda') setSecBg(null); else { S.curSec = null; requestAnimationFrame(() => { window.scrollTo(0, back); syncSec(); }); }
   if (v === 'colabs') { const b = $('#colabs'); if (S.collabs) b.innerHTML = collabsHTML(); else { b.innerHTML = '<div class="panel"><p>Cargando colaboraciones…</p></div>'; } loadCollabs().then(() => { if (S.view === 'colabs') b.innerHTML = collabsHTML(); }); }
   if (v === 'pase') { renderPass(); loadPasses().then(() => S.view === 'pase' && renderPass()); }
   if (v === 'catalogo') loadCatalog();
@@ -1481,6 +1500,8 @@ function route() {
   if (v === 'ajustes') renderSettings();
 }
 addEventListener('hashchange', route);
+// tocar la pestaña en la que ya estás te sube arriba del todo
+$('#nav')?.addEventListener('click', e => { const a = e.target.closest('a[data-v]'); if (a && a.dataset.v === S.view) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
 
 
 function openMenu() {
