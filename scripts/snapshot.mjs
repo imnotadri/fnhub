@@ -144,6 +144,8 @@ try {
   }
   if (spec) {
     const shopPaths = Object.entries(spec.paths || {}).filter(([k]) => /shop/i.test(k));
+    console.log('Osirion rutas pase/temporada: ' + Object.keys(spec.paths || {}).filter(k => /pass|season|battle|progress|reward/i.test(k)).join(' | '));
+    console.log('Osirion todas las rutas: ' + Object.keys(spec.paths || {}).join(' | '));
     console.log('Osirion rutas tienda: ' + shopPaths.map(([k, v]) => k + ' ' + Object.keys(v).join('/') + ' params:' + (Object.values(v)[0]?.parameters || []).map(x => x.name).join(',')).join(' | '));
   } else console.log('Osirion: sin especificación JSON');
   const get = async p => { const r = await fetch('https://fnapi.osirion.gg' + p, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)', accept: 'application/json' } }); if (!r.ok) throw new Error(p + ' HTTP ' + r.status); return r.json(); };
@@ -213,6 +215,17 @@ try {
   for (const x of d.instruments || []) items.push(slim(x, 'instrument'));
   for (const x of d.cars || []) items.push(slim(x, 'car'));
   for (const x of d.legoKits || []) items.push(slim(x, 'legokit'));
+  // diagnóstico del pase de batalla (solo registro)
+  try {
+    const bp = (d.br || []).filter(x => (x.gameplayTags || []).some(t => /battlepass/i.test(t)));
+    const bySeason = {};
+    for (const x of bp) { const k = x.introduction?.backendValue ?? '?'; (bySeason[k] ||= []).push(x); }
+    const ks = Object.keys(bySeason).sort((a, b) => b - a).slice(0, 3);
+    console.log('Pase: ' + bp.length + ' cosméticos con etiqueta de pase; temporadas recientes: ' + ks.map(k => k + '=' + bySeason[k].length).join(', '));
+    for (const k of ks.slice(0, 2)) for (const x of bySeason[k].slice(0, 60)) console.log(`  PASE ${k} | ${x.type?.value} | ${x.name} | ${x.introduction?.text} | ${(x.gameplayTags || []).filter(t => /source|pass|season|tier|page|level/i.test(t)).join(' ')}`);
+    const tagsAll = new Set(); for (const x of bp) for (const t of x.gameplayTags || []) if (/pass/i.test(t)) tagsAll.add(t.replace(/\d+/g, 'N'));
+    console.log('Pase etiquetas: ' + [...tagsAll].join(' | '));
+  } catch (e) { console.log('Pase diag: ' + e.message); }
   await writeFile('data/catalog.json', JSON.stringify({ date: new Date().toISOString(), items }));
   console.log(`Catálogo: ${items.length} cosméticos`);
 } catch (e) { console.error('Catálogo no disponible:', e.message); }
