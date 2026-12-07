@@ -248,7 +248,7 @@ try {
       const getRaw = async u => { if (!raw.has(u)) { const buf = Buffer.from(await (await fetch(u)).arrayBuffer()); raw.set(u, await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true })); } return raw.get(u); };
       const items = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ti !== 'varianttoken') items.push(r);
       const KIND2 = { character: 'character', backpack: 'backpack', backbling: 'backpack', pickaxe: 'pickaxe', glider: 'glider', contrail: 'contrail' };
-      let made = 0, tried = 0;
+      let made = 0, tried = 0; const log = [];
       for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) {
         if (r.ti !== 'varianttoken' || r.ri || !r.img) continue;
         const m = String(r.id).match(/^VTID_([A-Za-z]+)_(.+)_[^_]+$/i); if (!m) continue;
@@ -271,22 +271,27 @@ try {
           let sh = 0, ss = 0, sl = 0, cnt = 0; const hc = top * 10 + 5;
           for (let k = 0; k < d.length; k += 4) { if (d[k + 3] < 128) continue; const [h, s, l] = rgb2hsl(d[k], d[k + 1], d[k + 2]); if (s > .3 && hd(h, hc) < 18) { sh += h; ss += s; sl += l; cnt++; } }
           const h0 = sh / cnt, S0 = ss / cnt, L0 = sl / cnt;
-          const out = Buffer.from(d);
+          const out = Buffer.from(d); let changed = 0, opaque = 0;
           for (let k = 0; k < d.length; k += 4) {
             if (!d[k + 3]) continue;
+            opaque++;
             const [h, s, l] = rgb2hsl(d[k], d[k + 1], d[k + 2]); if (s < .15) continue;
             const dist = hd(h, h0); if (dist > 30) continue;
             const w = dist < 20 ? 1 : 1 - (dist - 20) / 10;
             const nl = Math.min(1, Math.max(0, l + (tL - L0))), ns = Math.min(1, Math.max(0, tS * (s / S0)));
             const [nr, ng, nb] = hsl2rgb(tH, ns, nl);
             out[k] = Math.round(d[k] * (1 - w) + nr * w); out[k + 1] = Math.round(d[k + 1] * (1 - w) + ng * w); out[k + 2] = Math.round(d[k + 2] * (1 - w) + nb * w);
+            changed++;
           }
+          const frac = opaque ? changed / opaque : 0;
+          if (frac < .04) continue; // el color principal apenas está en la imagen: no se recrea
+          if (log.length < 14) log.push(`${r.n}/${kind}: tono ${Math.round(h0)}°→${Math.round(tH)}° · ${Math.round(frac * 100)} %`);
           const file = `data/styles/${r.id.toLowerCase()}.webp`;
           await sharp(out, { raw: { width: W, height: H, channels: 4 } }).webp({ quality: 92, alphaQuality: 100 }).toFile(file);
           r.rc = file; r.bn = base.n || r.bn || ''; made++;
         } catch { }
       }
-      console.log(`Recreaciones de estilos de color: ${made}/${tried}`);
+      console.log(`Recreaciones de estilos de color: ${made}/${tried} · ` + log.join(' | '));
     } catch (e) { console.log('Recreaciones de estilos de color: ' + e.message); }
     // vídeo de cada traje del pase (para ver sus estilos de verdad)
     try {
