@@ -240,7 +240,7 @@ function normShop(raw) {
       tw: +((e.tileSize || '').match(/Size_(\d+)_x/) || [0, 1])[1] || 1,
       // estilos con el mismo encuadre que el icono: solo cambia la ropa
       frames: (() => { if (isB || m.t !== 'outfit' || !m.v || !m.ic) return []; const ch = m.v.find(v => v.o.length > 1); if (!ch) return []; const fr = [m.ic]; for (const op of ch.o) if (fr.length < 8 && op.i && !fr.includes(op.i)) fr.push(op.i); return fr.length > 1 ? fr : []; })(),
-      hk, isNew, away, last, first, times, cont, ord: offers.length, gal
+      hk, isNew, away, last, first, times, cont, ord: offers.length, gal, ri: hist ? rarityInfo(hist, day) : null
     };
     o.q = norm([o.name, o.tl, o.rl, o.sec, THEMES[th], ...items.map(x => x.n + ' ' + x.set)].join(' '));
     offers.push(o);
@@ -297,6 +297,8 @@ function tileHTML(o) {
   const tags = [];
   if (o.banner && !bDisc) tags.push(`<span class="tg y">${esc(o.banner)}</span>`);
   if (leaveLabel(o.out) === 'Último día') tags.push('<span class="tg g">Termina hoy</span>');
+  const rw = o.ri && !o.ri.debut && o.ri.away >= 180 ? rTier(o.ri.away) : null;
+  if (rw) tags.push(`<span class="tg rv rv-${rw[2]}">Vuelve tras ${nf.format(o.ri.away)} días</span>`);
   const sub = o.m.k === 'track' && !o.isB ? o.m.art : '';
   return `<article class="tile w${Math.min(o.tw || 1, 4)}${!o.isB && o.tw > 1 ? ' solo' : ''}" data-o="${esc(o.key)}" style="--c1:${c1};--c2:${c2};--c3:${c3};--tb:${tb}" tabindex="0" role="button" aria-label="${esc(o.name)}">
 ${o.frames && o.frames.length > 1 ? `<img class="ti cyc${o.fk === 'p' ? '' : ' fr'}" src="${esc(o.frames[0])}" alt="" loading="lazy" decoding="async">` : `<img class="ti" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">`}
@@ -332,6 +334,44 @@ ${st.o ? '<span class="own">LO TENGO</span>' : st.w ? '<span class="wish">LO QUI
 </article>`;
 }
 
+
+/* ===== rareza y cuándo vuelve (según el historial de la tienda) ===== */
+const addDay = (d, n) => new Date(dayMs(d) + n * 864e5).toISOString().slice(0, 10);
+function runsOf(h) { const r = []; for (const d of h) { const L = r[r.length - 1]; if (L && diffDays(L.b, d) <= 2) L.b = d; else r.push({ a: d, b: d }); } return r; }
+function rarityInfo(h, ref) {
+  if (!h || !h.length) return null;
+  ref = ref || S.shopDay || utcDay(Date.now());
+  const runs = runsOf(h.filter(d => d <= ref)); if (!runs.length) return null;
+  const L = runs[runs.length - 1], inShop = diffDays(L.b, ref) <= 0;
+  const gaps = []; for (let i = 1; i < runs.length; i++) gaps.push(diffDays(runs[i - 1].b, runs[i].a));
+  const away = inShop ? (gaps.length ? gaps[gaps.length - 1] : null) : diffDays(L.b, ref);
+  const rec = gaps.slice(-6).sort((a, b) => a - b), med = rec.length >= 2 ? rec[rec.length >> 1] : null;
+  const est = !inShop && med != null && gaps.length >= 2 ? addDay(L.b, med) : null;
+  return { runs: runs.length, away, med, est, overdue: !!est && est <= ref, inShop, debut: inShop && runs.length === 1, last: L.b };
+}
+const RTIERS = [[730, 'Legendaria', 'leg'], [365, 'Muy rara', 'vr'], [180, 'Rara', 'ra'], [60, 'Poco común', 'pc'], [0, 'Habitual', 'hab']];
+const rTier = d => d == null ? null : RTIERS.find(t => d >= t[0]);
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function approxDay(d) {
+  const x = new Date(d + 'T12:00:00Z'), dd = x.getUTCDate(), y = x.getUTCFullYear();
+  return `${dd <= 10 ? 'principios' : dd <= 20 ? 'mediados' : 'finales'} de ${MESES[x.getUTCMonth()]}${y !== new Date().getUTCFullYear() ? ' de ' + y : ''}`;
+}
+function rareHTML(ri, out) {
+  if (!ri) return '';
+  const t = ri.debut ? null : rTier(ri.away);
+  const big = ri.debut ? '1.ª' : ri.away != null ? nf.format(ri.away) : '—';
+  const lbl = ri.debut ? 'vez en la tienda: es su estreno' : ri.inShop ? (ri.away != null ? 'días sin salir antes de esta vuelta' : '') : 'días sin salir en la tienda';
+  const lines = [];
+  lines.push(`Ha salido ${plural(ri.runs, 'vez', 'veces')} en la tienda`);
+  if (ri.med != null) lines.push(`Suele tardar unos ${plural(ri.med, 'día', 'días')} en volver`);
+  let est = '';
+  if (ri.inShop && ri.med != null && out) { const o = utcDay(out); if (o) est = `Cuando se vaya, por su ritmo volvería hacia <b>${esc(approxDay(addDay(o, ri.med)))}</b>`; }
+  else if (!ri.inShop && ri.est) est = ri.overdue ? '<b>Ya le toca:</b> por su ritmo ya debería haber vuelto' : `Vuelta estimada: hacia <b>${esc(approxDay(ri.est))}</b>`;
+  else if (!ri.inShop && ri.runs < 3) est = 'Ha salido pocas veces: aún no se puede estimar cuándo vuelve';
+  return `<section class="rare ${t ? 'rv-' + t[2] : 'rv-new'}"><div class="rtop"><div class="rbig"><b>${big}</b><span>${esc(lbl)}</span></div><span class="rchip">${t ? esc(t[1]) : 'Estreno'}</span></div>
+<ul>${lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${est ? `<p class="rest">${est}</p>` : ''}<p class="fine">Estimación según su historial en la tienda; Epic no anuncia las vueltas.</p></section>`;
+}
+
 function lastSeen(it) {
   if (!it.h) return null;
   const ref = S.shopDay || utcDay(Date.now());
@@ -344,7 +384,9 @@ function lastSeenLine(it, inShop) {
   if (l === null) return '';
   if (!l) return '<span class="out">Nunca en tienda</span>';
   const d = diffDays(l, S.shopDay || utcDay(Date.now()));
-  return `<span class="out" title="Última vez en tienda: ${esc(fmtDay(l))}">↺ ${d <= 1 ? 'Ayer' : d < 60 ? `Hace ${d} días` : esc(fMonth.format(new Date(l + 'T12:00:00Z')))}</span>`;
+  const ri = col[it.id]?.w ? rarityInfo(it.h) : null;
+  const tip = ri?.est ? (ri.overdue ? '<span class="out est">Ya le toca volver</span>' : `<span class="out est">≈ vuelve a ${esc(approxDay(ri.est))}</span>`) : '';
+  return `<span class="out" title="Última vez en tienda: ${esc(fmtDay(l))}">↺ ${d <= 1 ? 'Ayer' : d < 60 ? `Hace ${d} días` : esc(fMonth.format(new Date(l + 'T12:00:00Z')))}</span>${tip}`;
 }
 function nextRotation(t) { const d = new Date(t); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)); }
 
@@ -455,7 +497,10 @@ function renderShop() {
     const arr = [...secs].sort((a, b) => b[1].r - a[1].r || a[1].i - b[1].i).map(([n, x]) => ({ n, x }));
     // «Lo más vendido de hoy» (España), en la tercera posición como en fortnite.com
     const best = (S.best || []).map(id => S.offers.find(o => o.offerId === id)).filter(Boolean);
-    if (best.length >= 3 && !S.filt.q && S.filt.cat === 'all' && !S.filt.tg.size && !S.filt.rar && !S.filt.col && !S.filt.wish) arr.splice(Math.min(2, arr.length), 0, { n: 'Lo más vendido de hoy', x: { c: '', l: best }, best: true });
+    const plain = !S.filt.q && S.filt.cat === 'all' && !S.filt.tg.size && !S.filt.rar && !S.filt.col && !S.filt.wish;
+    if (best.length >= 3 && plain) arr.splice(Math.min(2, arr.length), 0, { n: 'Lo más vendido de hoy', x: { c: '', l: best }, best: true });
+    const seenR = new Set(), rare = l.filter(o => o.ri && !o.ri.debut && o.ri.away >= 180 && !seenR.has(o.id) && seenR.add(o.id)).sort((a, b) => b.ri.away - a.ri.away);
+    if (rare.length >= 2 && plain) arr.splice(Math.min(3, arr.length), 0, { n: 'Vuelven tras mucho tiempo', x: { c: '', l: rare.slice(0, 16) }, best: true });
     S.secList = arr.map(({ n, x, best: isBest }, k) => {
       const lead = isBest ? x.l[0] : (orderInSection(x.l)[0] || x.l[0]), f = lead?.colors || {};
       const sid = isBest ? '' : (x.l.find(o => o.secId)?.secId || '');
@@ -712,6 +757,7 @@ ${parent ? `<p class="partof">Forma parte de <b>${esc(parent.name)}</b></p><butt
 ${actionsHTML(o.id)}
 <button class="wide ghost" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? '✓ Calculadora' : '+ Calculadora'}</button>
 ${seen ? `<p class="seen">${esc(seen)}</p>` : ''}
+${!o.isB || o.items.length === 1 ? rareHTML(o.ri, o.out) : ''}
 ${o.isB ? `<h3 class="inc">Incluido en la oferta</h3><div class="incg">${o.items.map(it => `<button class="inct" data-incl="${esc(it.id)}" style="--c1:${c1};--c3:${c3}"><img src="${esc(it.imgL || it.img)}" alt="" loading="lazy"><span class="it">${esc(it.k === 'track' ? 'Pista de improvisación' : (it.tl || catLabel(it.c)))}</span><b>${esc(it.n)}</b></button>`).join('')}</div>` : ''}
 ${o.hk ? `<h3 class="inc">Historial en la tienda</h3>${histHTML(o.items.find(x => x.h && x.h.length)?.h)}` : ''}
 ${o.m.v && !o.isB ? stylesHTML(o.m.v) : ''}
@@ -796,7 +842,7 @@ function openItem(it) {
   if (h.length) {
     rows.push(['Primera aparición', esc(fmtDay(h[0]))]);
     if (prior.length) rows.push(['Última aparición', `${esc(fmtDay(prior[prior.length - 1]))} · hace ${plural(diffDays(prior[prior.length - 1], today), 'día', 'días')}`]);
-    rows.push(['Veces en la tienda', nf.format(h.length)]);
+    rows.push(['Días en la tienda', nf.format(h.length)]);
   }
   const lp = prices[it.id] ?? col[it.id]?.p;
   if (!inShop && lp != null) rows.push(['Último precio visto', price(lp)]);
@@ -810,6 +856,7 @@ ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
 ${actionsHTML(it.id)}
 ${inShop ? `<div class="two"><a class="wide buy" href="${esc(buyUrl(inShop))}" target="_blank" rel="noopener"${inShop.ish?.url ? '' : ` data-buy="${esc(it.n)}"`}>Comprar en Fortnite</a><button class="wide ghost" data-goto="${esc(inShop.key)}">Ver oferta</button></div>` : ''}
 ${mediaHTML(it, [])}
+${h.length ? rareHTML(rarityInfo(h), inShop?.out) : ''}
 <div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
 <div class="h3">Historial en la tienda</div>${histHTML(h)}
 ${it.v ? stylesHTML(it.v) : ''}

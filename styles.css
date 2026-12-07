@@ -743,3 +743,26 @@ body{background:transparent}
 .nav a{min-width:0;font-size:10px;letter-spacing:-.01em;white-space:nowrap}
 .nav a svg{width:22px;height:22px}
 .colnote{margin:-4px 0 6px;font:600 13px/1.4 "BW";color:var(--mute)}.colnote .bd{margin-right:6px;vertical-align:1px}
+
+/* ---------- rareza y cuándo vuelve ---------- */
+.tg.rv{background:linear-gradient(90deg,#ff4d6d,#ff9f1c);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.tg.rv.rv-leg{background:linear-gradient(90deg,#ffd60a,#ff7b00 55%,#ff2e63);color:#2a0b00;text-shadow:none;box-shadow:0 0 14px rgba(255,170,0,.55)}
+.tg.rv.rv-vr{background:linear-gradient(90deg,#c13bff,#ff3d9a)}
+.rare{margin:14px 0;padding:16px;border-radius:20px;background:linear-gradient(145deg,rgba(90,110,255,.18),rgba(15,14,45,.7));border:1px solid rgba(140,160,255,.28)}
+.rare.rv-leg{background:linear-gradient(145deg,rgba(255,190,0,.28),rgba(255,60,90,.14) 55%,rgba(20,10,30,.75));border-color:rgba(255,200,60,.6)}
+.rare.rv-vr{background:linear-gradient(145deg,rgba(193,59,255,.26),rgba(20,10,40,.75));border-color:rgba(210,120,255,.5)}
+.rare.rv-ra{background:linear-gradient(145deg,rgba(255,77,109,.22),rgba(20,10,30,.75));border-color:rgba(255,120,140,.45)}
+.rare.rv-new{background:linear-gradient(145deg,rgba(80,230,120,.18),rgba(10,25,20,.75));border-color:rgba(110,240,150,.4)}
+.rtop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.rbig b{display:block;font:900 italic 46px/.9 "BWI";letter-spacing:-.01em}
+.rbig span{display:block;margin-top:4px;font:700 13px/1.25 "BW";color:var(--mute)}
+.rchip{flex:none;padding:6px 10px;border-radius:999px;font:900 italic 14px "BWI";text-transform:uppercase;background:rgba(255,255,255,.12)}
+.rv-leg .rchip{background:linear-gradient(90deg,#ffd60a,#ff7b00);color:#2a0b00}
+.rv-vr .rchip{background:#c13bff}.rv-ra .rchip{background:#ff4d6d}.rv-pc .rchip{background:#3a7bff}.rv-new .rchip{background:#2fbf6a}
+.rare ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:4px}
+.rare li{font:600 14px "BW"}.rare li::before{content:"·";margin-right:7px;color:var(--yellow)}
+.rest{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.25);font:600 14px/1.35 "BW"}
+.rest b{color:var(--yellow)}
+.rare .fine{margin:8px 0 0}
+.out.est{display:block;color:var(--yellow)}
+.tile .tg.rv{white-space:nowrap;font-size:12px;letter-spacing:-.01em}
