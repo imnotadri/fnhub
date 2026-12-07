@@ -573,8 +573,7 @@ body.has-secbg #particles{display:none}
 body.has-secbg .top{background:rgba(7,5,26,.9)}
 .ssec{background:none!important}
 /* tarjetas con cambio de estilo */
-.tile .ti.alt{object-fit:contain;object-position:center bottom;padding:8px 8px 0}
-.tile .ti.alt[hidden]{display:none}
+.tile .ti.fr{object-fit:contain;object-position:center bottom;padding:10px 6px 0;transition:none}
 /* packs de pago */
 .pkintro{margin:-10px 0 18px;color:#e6e4ff;font-size:15px;max-width:640px}
 .pkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}

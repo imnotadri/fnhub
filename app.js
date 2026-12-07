@@ -169,6 +169,7 @@ function slim(raw, k) {
   };
   const u = v => typeof v === 'string' ? v : v && (v.large || v.wide || v.small) || '';
   if (raw.showcaseVideo) it.vid = raw.showcaseVideo;
+  if (i.icon) it.ic = i.icon;
   if (k === 'track') { it.art = raw.artist || ''; it.dur = raw.duration || 0; it.yr = raw.releaseYear || ''; }
   if (u(i.lego)) it.lg = u(i.lego);
   if (u(i.bean)) it.bn = u(i.bean);
@@ -237,7 +238,8 @@ function normShop(raw) {
       sec: (e.layout?.name || '').trim() || 'Más artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, secC: (e.layout?.category || '').trim(), sp: e.sortPriority ?? 0,
       colors: e.colors || null, banner: e.banner?.value || '', bg: e.layout?.background || '',
       tw: +((e.tileSize || '').match(/Size_(\d+)_x/) || [0, 1])[1] || 1,
-      frames: (() => { const main = items.find(x => x.t === 'outfit') || m; const fr = []; for (const v of main.v || []) for (const op of v.o) if (fr.length < 6 && op.i) fr.push(op.i); return fr; })(),
+      // estilos con el mismo encuadre que el icono: solo cambia la ropa
+      frames: (() => { if (isB || m.t !== 'outfit' || !m.v || !m.ic) return []; const ch = m.v.find(v => v.o.length > 1); if (!ch) return []; const fr = [m.ic]; for (const op of ch.o) if (fr.length < 8 && op.i && !fr.includes(op.i)) fr.push(op.i); return fr.length > 1 ? fr : []; })(),
       hk, isNew, away, last, first, times, cont, ord: offers.length, gal
     };
     o.q = norm([o.name, o.tl, o.rl, o.sec, THEMES[th], ...items.map(x => x.n + ' ' + x.set)].join(' '));
@@ -296,7 +298,7 @@ function tileHTML(o) {
   if (leaveLabel(o.out) === 'Último día') tags.push('<span class="tg g">Termina hoy</span>');
   const sub = o.m.k === 'track' && !o.isB ? o.m.art : '';
   return `<article class="tile w${Math.min(o.tw || 1, 4)}" data-o="${esc(o.key)}" style="--c1:${c1};--c2:${c2};--c3:${c3};--tb:${tb}" tabindex="0" role="button" aria-label="${esc(o.name)}">
-<img class="ti" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">${o.frames && o.frames.length > 1 ? `<img class="ti alt" alt="" decoding="async" hidden>` : ''}
+${o.frames && o.frames.length > 1 ? `<img class="ti fr" src="${esc(o.frames[0])}" alt="" loading="lazy" decoding="async">` : `<img class="ti" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">`}
 ${tags.length ? `<div class="tgs">${tags.join('')}</div>` : ''}
 <div class="tm">${o.isB && disc ? `<span class="dpill">${nf.format(disc)} pavos de descuento</span>` : ''}${sub ? `<span class="tsub">${esc(sub)}</span>` : ''}<span class="tn">${esc(o.name)}</span>
 <span class="tpr">${o.p ? `${vIcon()}${nf.format(o.p)}${o.reg > o.p ? `<s>${nf.format(o.reg)}</s>` : ''}` : 'Gratis'}</span></div>
@@ -481,16 +483,14 @@ const cycVis = new Set();
 function watchCycles() {
   cycIO?.disconnect(); cycVis.clear();
   cycIO = new IntersectionObserver(es => { for (const e of es) e.isIntersecting ? cycVis.add(e.target) : cycVis.delete(e.target); }, { rootMargin: '0px' });
-  $$('#shop .tile').forEach(t => { const o = S.offerById.get(t.dataset.o); if (o && o.frames && o.frames.length > 1) { t._fr = [null, ...o.frames]; t._k = 0; cycIO.observe(t); } });
+  $$('#shop .tile').forEach(t => { const o = S.offerById.get(t.dataset.o); if (o && o.frames && o.frames.length > 1) { t._fr = o.frames; t._k = 0; cycIO.observe(t); } });
   clearInterval(cycT);
   cycT = setInterval(() => {
     if (document.hidden || S.view !== 'tienda') return;
     for (const t of cycVis) {
-      t._k = (t._k + 1) % t._fr.length;
-      const alt = t.querySelector('.ti.alt'), main = t.querySelector('.ti:not(.alt)');
-      if (!alt) continue;
-      if (t._k === 0) { alt.hidden = true; main.style.visibility = ''; }
-      else { const src = t._fr[t._k]; const pre = new Image(); pre.onload = () => { alt.src = src; alt.hidden = false; main.style.visibility = 'hidden'; }; pre.src = src; }
+      const img = t.querySelector('.ti.fr'); if (!img) continue;
+      const k = (t._k + 1) % t._fr.length, src = t._fr[k];
+      const pre = new Image(); pre.onload = () => { t._k = k; img.src = src; }; pre.onerror = () => { t._k = k; }; pre.src = src;
     }
   }, 3000);
 }
