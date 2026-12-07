@@ -1340,7 +1340,18 @@ function loadPasses() {
     .catch(() => { const c = LS.get('passes', null); S.passes = c?.passes || []; })
     .finally(() => { passLoad = null; });
 }
-const bpMain = e => e.r.find(x => /character/.test(x.ti)) || e.r.find(x => x.t !== 'Estilo') || e.r[0];
+const bpMain = e => e.r.find(x => /character/.test(x.ti)) || e.r.find(x => /^vtid_character_/i.test(x.id)) || e.r.find(x => x.t !== 'Estilo') || e.r[0];
+// estilos de color (fichas de estilo): el juego solo trae una muestra de color, así que se enseña la skin a la que pertenecen
+const VT_KIND = { character: 'Traje', backpack: 'Mochila', contrail: 'Estela', glider: 'Ala delta', pickaxe: 'Pico', emote: 'Gesto', wrap: 'Envoltorio' };
+function bpTokenInfo(P, e) {
+  if (!e.r.length || !e.r.every(x => x.ti === 'varianttoken')) return null;
+  const m = e.r.find(x => /^vtid_character_/i.test(x.id)) || e.r[0];
+  const key = (m.id.match(/^VTID_[A-Za-z]+_([A-Za-z0-9]+)_/i) || [])[1];
+  let base = null;
+  if (key) for (const c of P.cats) for (const pg of c.pages) for (const x of pg) for (const r of x.r) if (!base && /character/.test(r.ti) && r.id.toLowerCase().startsWith('character_' + key.toLowerCase())) base = r;
+  const kinds = [...new Set(e.r.map(x => VT_KIND[(x.id.match(/^VTID_([A-Za-z]+)_/i) || [])[1]?.toLowerCase()] || x.t))];
+  return { m, base, kinds };
+}
 const bpMystery = e => e.r.length && e.r.every(x => x.n === '???');
 function passStats(P) {
   let n = 0, free = 0, vb = 0, cost = 0, quests = 0, outfits = 0;
@@ -1357,6 +1368,11 @@ function bpTile(P, ci, pi, ei) {
   const at = `data-bp="${ci}.${pi}.${ei}"`;
   if (!e.r.length) return '';
   if (bpMystery(e)) return `<div class="bpt mys${e.w === 2 ? ' w2' : ''}"><b>?</b><span>Se revelará más adelante</span>${e.c != null ? `<i class="bpc">${cur[0]} ${e.c}</i>` : ''}</div>`;
+  const tk = bpTokenInfo(P, e);
+  if (tk && tk.base) return `<button class="bpt vt${e.w === 2 ? ' w2' : ''}" ${at} aria-label="Estilo ${esc(tk.m.n)}" style="--sw:url('${esc(tk.m.img)}')">
+<img src="${esc(tk.base.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
+${e.f ? '<i class="bpf">GRATIS</i>' : ''}${e.q ? '<i class="bpc bpq">MISIÓN</i>' : e.c != null ? `<i class="bpc">${e.c ? `${cur[0]} ${e.c}` : 'Incluido'}</i>` : ''}
+<span class="bpn"><b><i class="swd"></i>${esc(tk.m.n)}</b><small>Estilo de color · ${esc(tk.base.n)}</small></span></button>`;
   const m = bpMain(e), more = e.r.length - 1;
   return `<button class="bpt t-${esc(m.rar || 'common')}${e.w === 2 ? ' w2' : ''}" ${at} aria-label="${esc(m.n)}">
 <img src="${esc(m.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
@@ -1406,6 +1422,19 @@ ${c.pages.map((pg, n) => `${c.pages.length > 1 ? `<p class="bppn">Página ${n + 
 function openPassItem(ci, pi, ei) {
   const P = S.passes[Math.min(S.passI || 0, S.passes.length - 1)], e = P.cats[ci]?.pages[pi]?.[ei]; if (!e || !e.r.length) return;
   const m = bpMain(e), cur = PCUR[P.cur] || ['★', 'punto', 'puntos'];
+  const tk = bpTokenInfo(P, e);
+  if (tk && tk.base) {
+    const how = e.q ? (e.qn ? `Recompensa de misión: ${e.qn}.` : 'Recompensa de misión.') : e.c != null ? `${e.c} ${e.c === 1 ? cur[1] : cur[2]}.` : '';
+    openSheet(`<div class="pg" style="--c1:#3b2a9a;--c3:#100c33">
+<div class="pgbar"><button class="back" data-close aria-label="Volver al pase">‹ <span>Pase</span></button><b class="pgbt">Estilo ${esc(tk.m.n)}</b></div>
+<div class="pgh"><div class="typeln"><span class="typ">Estilo de color</span></div><h1 class="pgt">${esc(tk.m.n)}</h1></div>
+<div class="vtstage" style="--sw:url('${esc(tk.m.img)}')"><img src="${esc(tk.base.img)}" alt=""><span class="vtchip"><i class="swd"></i>Color ${esc(tk.m.n)}</span></div>
+<div class="pgbody">
+<p class="dtxt">Estilo de color para ${esc(tk.base.n)}. Se aplica a: ${esc(tk.kinds.join(', ').toLowerCase())}.</p>
+<p class="fine">${esc(how)} La imagen es ${esc(tk.base.n)} con su color original: el juego no publica una imagen de este estilo, solo la muestra de color.</p>
+</div></div>`, 'page');
+    return;
+  }
   const slides = [{ n: m.n, img: m.img }];
   for (const r of e.r) if (r !== m && r.img) slides.push({ n: r.n, img: r.img });
   for (const v of m.v || []) for (const o of v.o) if (slides.length < 30 && !slides.some(x => x.img === o.i)) slides.push({ n: `${v.c} · ${o.n}`, img: o.i });

@@ -784,3 +784,14 @@ body{background:transparent}
 .bpcat.on{background:#ffd60a;border-color:#ffd60a;box-shadow:none}
 .bpcat.on b{color:#1a1400}
 .bpsec{scroll-margin-top:150px}
+
+/* estilos de color del pase */
+.bpt.vt{background:var(--sw) center/cover,#333}
+.bpt.vt::before{content:"";position:absolute;inset:0;background:radial-gradient(80% 70% at 50% 35%,transparent,rgba(0,0,0,.35))}
+.bpt.vt img{z-index:1}
+.bpt.vt .bpn,.bpt.vt .bpc,.bpt.vt .bpf{z-index:2}
+.swd{display:inline-block;width:12px;height:12px;margin-right:6px;border-radius:50%;background:var(--sw) center/cover;border:2px solid #fff;vertical-align:-1px}
+.vtstage{position:relative;margin:14px 18px 0;height:min(62vh,520px);border-radius:22px;overflow:hidden;background:var(--sw) center/cover,#333}
+.vtstage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:18px 10px 52px}
+.vtchip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.6);font:800 14px "BW";white-space:nowrap}
+.vtchip .swd{width:16px;height:16px;--sw:inherit}
