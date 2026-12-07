@@ -75,6 +75,31 @@ try {
   console.log(`Tienda ${d}: ${offers.length} entradas`);
 } catch (e) { console.error('Tienda no disponible:', e.message); }
 
+// 1b) tienda tal como la ordena Epic (itemshop.gg): orden exacto, packs de pago y enlaces directos
+try {
+  const r = await fetch('https://itemshop.gg/api/v1/shop/fortnite', { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)', accept: 'application/json' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  await writeFile('data/itemshop.json', JSON.stringify(j));
+  const secs = j.data?.sections || [];
+  console.log('itemshop.gg: ' + secs.length + ' secciones · ' + (j.data?.itemCount ?? '?') + ' artículos · fecha ' + j.data?.shopDate);
+  console.log('Secciones: ' + secs.map(s => `${s.title} (${(s.items || []).length})`).join(' | '));
+  const money = secs.flatMap(s => s.items || []).filter(i => i.price?.currency && !/v-?bucks|pavos/i.test(i.price.currency));
+  console.log('Ofertas con dinero real: ' + money.length + (money[0] ? ' · ejemplo: ' + JSON.stringify({ name: money[0].name, price: money[0].price, sourceUrl: money[0].sourceUrl, images: money[0].images }) : ''));
+  const ex = secs[0]?.items?.[0];
+  if (ex) console.log('Ejemplo de artículo: ' + JSON.stringify({ ...ex, contents: (ex.contents || []).slice(0, 2) }).slice(0, 900));
+  console.log('meta: ' + JSON.stringify(j.meta || {}).slice(0, 400));
+  // ¿coinciden los códigos de sus enlaces con los offerId de Fortnite-API?
+  try {
+    const fa = JSON.parse(await readFile('data/shop-latest.json', 'utf8'));
+    const ids = new Set((fa.data?.entries || []).map(e => String(e.offerId || '').replace(/^v2:\//, '').slice(0, 8)));
+    const all = secs.flatMap(s => s.items || []);
+    const codes = all.map(i => (String(i.sourceUrl || '').match(/-([0-9a-f]{8})(?:[/?#]|$)/) || [])[1]).filter(Boolean);
+    console.log('Enlaces con código: ' + codes.length + ' · coinciden con offerId: ' + codes.filter(c => ids.has(c)).length);
+    console.log('ids de ejemplo itemshop: ' + all.slice(0, 3).map(i => i.id).join(', ') + ' · offerId de ejemplo: ' + (fa.data?.entries || []).slice(0, 2).map(e => e.offerId).join(', '));
+  } catch (e) { console.log('Sin comparación: ' + e.message); }
+} catch (e) { console.error('itemshop.gg no disponible:', e.message); }
+
 // 2) catálogo ligero (no se guarda en el historial de git; se publica con la web)
 try {
   const j = await get(`${API}/v2/cosmetics?language=es&responseFlags=4`, 3);
