@@ -153,8 +153,14 @@ try {
   console.log('Osirion tienda forma: ' + shape(shop).slice(0, 2500));
   const txt = JSON.stringify(shop);
   console.log('Osirion: "vendido"/"best": ' + /vendid|best ?sell/i.test(txt) + ' · urls de imagen: ' + (txt.match(/https?:\/\/[^"]+\.(?:png|jpe?g|webp)/g) || []).length);
+  const regs = (shop.bestSellers || []).map(b => b.region);
+  console.log('Osirion regiones: ' + regs.slice(0, 12).join(',') + ' … ¿ES?: ' + regs.includes('ES') + ' · ES: ' + JSON.stringify((shop.bestSellers || []).find(b => b.region === 'ES' || b.region === 'es-ES')));
+  const drake = (shop.offers || []).find(o => /drake/i.test(o.offerName || '')) || shop.offers[0];
+  console.log('Osirion oferta ejemplo: ' + JSON.stringify({ name: drake.offerName, presentations: drake.presentations, layout: drake.layout, items: drake.items, webUrl: drake.webUrl }).slice(0, 2600));
+  const np = (shop.offers || []).map(o => (o.presentations || []).length);
+  console.log('Osirion presentaciones por oferta: máx ' + Math.max(...np) + ' · con >1: ' + np.filter(n => n > 1).length + ' de ' + np.length + ' · secciones con fondo: ' + new Set((shop.offers || []).filter(o => o.layout?.background && JSON.stringify(o.layout.background).includes('http')).map(o => o.layout.id)).size);
   const rm = await get('/v1/shop/real-money-bundles?lang=es&activeOnly=true');
-  console.log('Osirion packs forma: ' + shape(rm).slice(0, 800));
+  console.log('Osirion pack ejemplo: ' + JSON.stringify({ ...rm.offers[0], prices: (rm.offers[0].prices || []).filter(p => /ES|EUR/.test(JSON.stringify(p))).slice(0, 2) }).slice(0, 1500));
 } catch (e) { console.error('Osirion no disponible:', e.message); }
 
 // 2) catálogo ligero (no se guarda en el historial de git; se publica con la web)
