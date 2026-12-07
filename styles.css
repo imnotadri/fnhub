@@ -452,3 +452,5 @@ select,.inp{height:44px;border-radius:12px;background:#15103d;border:1px solid v
 .fold .grid{padding:0 12px 14px}
 .wide.buy{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .two .wide.ghost{font-size:14px}
+.cat-h{margin:30px 0 -8px;font:900 italic 32px/1 var(--hd);text-transform:uppercase;color:var(--yellow)}
+.sec.sub h2{font-size:22px}

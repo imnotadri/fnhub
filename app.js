@@ -233,7 +233,7 @@ function normShop(raw) {
       tl: isB ? `Lote · ${items.length} objetos` : (m.k === 'track' ? 'Canción' : (m.tl || catLabel(m.c))),
       r: m.r, rl: m.s || m.rl, rk: m.sb || m.r, th, img,
       p: e.finalPrice ?? 0, reg: e.regularPrice ?? 0, out, inDay,
-      sec: e.layout?.name || 'Más artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, sp: e.sortPriority || 0,
+      sec: (e.layout?.name || '').trim() || 'Más artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, secC: (e.layout?.category || '').trim(), sp: e.sortPriority ?? 0,
       colors: e.colors || null, banner: e.banner?.value || '',
       hk, isNew, away, last, first, times, cont, ord: offers.length, gal
     };
@@ -413,14 +413,20 @@ function renderShop() {
   if (S.filt.sort === 'shop') {
     const isMusic = o => o.c === 'canciones' || o.c === 'musica';
     const music = l.filter(isMusic), rest = l.filter(o => !isMusic(o));
+    // Orden real de Epic: las secciones por su posición (index); las que comparten categoría
+    // (p. ej. «Ídolos») van juntas donde aparece la primera, ordenadas por rank; dentro, prioridad.
     const secs = new Map();
-    for (const o of rest) { if (!secs.has(o.sec)) secs.set(o.sec, { i: o.secI, r: o.secR, f: o.ord, l: [] }); secs.get(o.sec).l.push(o); }
-    for (const s of secs.values()) s.score = s.l.filter(o => isCollab(o.th)).length / s.l.length;
-    const tier = s => s.score >= .5 ? 0 : s.score > 0 ? 1 : 2;
-    const arr = [...secs].sort((a, b) => tier(a[1]) - tier(b[1]) || a[1].i - b[1].i || b[1].r - a[1].r || a[1].f - b[1].f);
+    for (const o of rest) { if (!secs.has(o.sec)) secs.set(o.sec, { i: o.secI, r: o.secR, c: o.secC, l: [] }); secs.get(o.sec).l.push(o); }
+    const catPos = {};
+    for (const s of secs.values()) if (s.c) catPos[s.c] = Math.min(catPos[s.c] ?? 1e9, s.i);
+    const pos = s => s.c ? catPos[s.c] : s.i;
+    const arr = [...secs].sort((a, b) => pos(a[1]) - pos(b[1]) || (a[1].c && a[1].c === b[1].c ? a[1].r - b[1].r : 0) || a[1].i - b[1].i);
+    let lastCat = '';
     for (const [name, s] of arr) {
-      s.l.sort((a, b) => isCollab(b.th) - isCollab(a.th) || b.sp - a.sp || a.ord - b.ord);
-      html += `<div class="sec"><h2>${esc(name)}</h2><span>${s.l.length}</span></div><div class="grid">${s.l.map(o => cardHTML(o)).join('')}</div>`;
+      s.l.sort((a, b) => b.sp - a.sp || a.ord - b.ord);
+      if (s.c && s.c !== lastCat) html += `<div class="cat-h">${esc(s.c)}</div>`;
+      lastCat = s.c;
+      html += `<div class="sec${s.c ? ' sub' : ''}"><h2>${esc(name)}</h2><span>${s.l.length}</span></div><div class="grid">${s.l.map(o => cardHTML(o)).join('')}</div>`;
     }
     if (music.length) {
       const open = S.musicOpen || (S.filt.cat === 'canciones' || S.filt.cat === 'musica');
