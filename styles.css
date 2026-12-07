@@ -570,7 +570,7 @@ select,.inp{height:44px;border-radius:12px;background:#15103d;border:1px solid v
 #secbg>i.on{opacity:1}
 #secbg b{position:absolute;inset:0;display:block}
 .sb-tint{background:radial-gradient(120% 70% at 15% 0%,color-mix(in srgb,var(--c1) 85%,#fff 0%),transparent 60%),radial-gradient(90% 60% at 100% 35%,color-mix(in srgb,var(--c2) 80%,transparent),transparent 65%),linear-gradient(180deg,color-mix(in srgb,var(--c1) 70%,#0a0a24) 0%,color-mix(in srgb,var(--c3) 85%,#05051a) 70%,#06061a 100%)}
-.sb-art{inset:-12%!important;background-size:cover;background-position:center 20%;filter:blur(46px) saturate(1.35);opacity:.5;transform:translateZ(0) scale(1.1);mix-blend-mode:screen}
+.sb-art{inset:-12%!important;background-size:cover;background-position:center 20%;filter:blur(46px) saturate(1.35);opacity:.5;transform:translateZ(0) scale(1.1)}
 .sb-grain{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");opacity:.07;mix-blend-mode:overlay}
 .sb-pat{opacity:.9}
 #secbg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,6,24,.0) 0%,rgba(6,6,24,.18) 55%,rgba(6,6,24,.45) 100%)}
@@ -641,14 +641,11 @@ body{background:transparent}
 /* barrido diagonal con destello entre estilos */
 .tile .ti.wipe{animation:wipe .8s cubic-bezier(.55,0,.25,1) forwards;clip-path:polygon(0 0,0 0,0 0,0 0)}
 @keyframes wipe{0%{clip-path:polygon(0 0,0 0,0 0,0 0)}100%{clip-path:polygon(0 0,240% 0,0 240%,0 240%)}}
-.tile .wipe-shine{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.55) 48%,rgba(255,255,255,.9) 50%,rgba(255,255,255,.55) 52%,transparent 60%);background-size:300% 300%;animation:wshine .8s cubic-bezier(.55,0,.25,1) forwards;mix-blend-mode:screen}
+.tile .ti.wout{animation:wout .8s cubic-bezier(.55,0,.25,1) forwards}
+@keyframes wout{0%{clip-path:polygon(0 0,300% 0,300% 300%,0 300%,0 0)}100%{clip-path:polygon(240% 0,300% 0,300% 300%,0 300%,0 240%)}}
+.tile .wipe-shine{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.55) 48%,rgba(255,255,255,.9) 50%,rgba(255,255,255,.55) 52%,transparent 60%);background-size:300% 300%;animation:wshine .8s cubic-bezier(.55,0,.25,1) forwards}
 @keyframes wshine{0%{background-position:100% 100%;opacity:1}85%{opacity:1}100%{background-position:0% 0%;opacity:0}}
-@media (prefers-reduced-motion:reduce){.tile .ti.wipe{animation:none;clip-path:none}.tile .wipe-shine{display:none}}
+@media (prefers-reduced-motion:reduce){.tile .ti.wipe,.tile .ti.wout{animation:none;clip-path:none}.tile .wipe-shine{display:none}}
 
-/* iPhone: recorte fiable de las tarjetas y sin saltos al hacer scroll */
-.tile{clip-path:inset(0 round 22px);-webkit-mask-image:-webkit-radial-gradient(white,black);transform:translateZ(0)}
-.tile:active{transform:translateZ(0) scale(.97)}
-.tplus::before{right:0;bottom:0;width:120%}
-.ssec{content-visibility:visible;contain-intrinsic-size:none}
-.tile{contain-intrinsic-size:auto 300px}
-.inct,.pk,.pkclub{clip-path:inset(0 round 18px)}
+/* la imagen se recorta sola con las esquinas de la tarjeta (sin capas extra) */
+.tile .ti{border-radius:inherit}

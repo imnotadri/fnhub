@@ -513,15 +513,15 @@ function watchCycles() {
   cycT = setInterval(() => {
     if (document.hidden || S.view !== 'tienda') return;
     for (const t of cycVis) {
-      const img = t.querySelector('.ti.cyc'); if (!img || t._busy) continue;
+      const img = t.querySelector('.ti.cyc:not(.wipe)'); if (!img || t._busy) continue;
       const k = (t._k + 1) % t._fr.length, src = t._fr[k];
       const pre = new Image();
       pre.onload = () => {
         t._k = k; t._busy = true;
         const nx = img.cloneNode(); nx.src = src; nx.classList.add('wipe'); nx.removeAttribute('loading');
         const sh = document.createElement('i'); sh.className = 'wipe-shine';
-        img.after(nx, sh);
-        const done = () => { img.src = src; nx.remove(); sh.remove(); t._busy = false; };
+        img.after(nx, sh); img.classList.add('wout');
+        const done = () => { if (!t._busy) return; nx.classList.remove('wipe'); img.remove(); sh.remove(); t._busy = false; };
         nx.addEventListener('animationend', done, { once: true });
         setTimeout(() => { if (t._busy) done(); }, 1500);
       };
