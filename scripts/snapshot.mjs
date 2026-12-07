@@ -215,13 +215,6 @@ try {
       const toks = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ti === 'varianttoken') toks.push(r);
       const ok = toks.filter(r => r.ri);
       console.log(`Fichas de estilo con imagen real: ${ok.length}/${toks.length}` + (toks.length - ok.length ? ' · sin imagen: ' + toks.filter(r => !r.ri).slice(0, 8).map(r => r.id + ' «' + r.n + '»').join(', ') : ''));
-      const dim = buf => { const u = new Uint8Array(buf), t = String.fromCharCode(...u.slice(12, 16)); if (t === 'VP8X') return (1 + (u[24] | u[25] << 8 | u[26] << 16)) + 'x' + (1 + (u[27] | u[28] << 8 | u[29] << 16)) + ' alfa=' + !!(u[20] & 16); if (t === 'VP8L') { const b = u[21] | u[22] << 8 | u[23] << 16 | u[24] << 24; return (1 + (b & 16383)) + 'x' + (1 + ((b >> 14) & 16383)); } if (t === 'VP8 ') return ((u[26] | u[27] << 8) & 16383) + 'x' + ((u[28] | u[29] << 8) & 16383); return t; };
-      const probe = async u => { try { const r = await fetch(u); const b = await r.arrayBuffer(); return `${r.status} ${b.byteLength} B ${dim(b)}`; } catch (e) { return e.message; } };
-      const seen = new Set();
-      for (const r of ok) { if (seen.has(r.ri) || seen.size >= 4) continue; seen.add(r.ri); console.log(`  ${r.n} (${r.bn}): estilo ${await probe(r.ri)} · muestra ${await probe(r.img)} · ${r.ri.split('/').pop()}`); }
-      const rosi = passes[0]?.cats.flatMap(c => c.pages.flat()).flatMap(e => e.r).find(r => /^character_sproutkeep/i.test(r.id));
-      if (rosi) console.log(`  icono normal de ${rosi.n}: ${await probe(rosi.img)} · ${rosi.img.split('/').pop()}`);
-      for (const r of toks.filter(r => !r.ri).slice(0, 8)) { const key = (String(r.id).match(/^VTID_[A-Za-z]+_(.+)_[^_]+$/i) || [])[1]?.toLowerCase() || '?'; const c = optIdx.filter(x => x.id.includes(key)); console.log(`  sin imagen ${r.id} «${r.n}»: ${c.length} estilos con ese prefijo · ${[...new Set(c.map(x => x.id))].join(',')} · ${c.slice(0, 14).map(x => x.n).join(' | ')}`); }
     } catch (e) { console.log('Fichas de estilo: ' + e.message); }
     { let qa = 0, qf = 0; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) if (e.q) { qa++; if (e.r.length) qf++; } console.log(`Huecos de misión con recompensa: ${qf}/${qa}`); }
     if (passes.length) { await writeFile('data/passes.json', JSON.stringify({ date: new Date().toISOString(), passes })); console.log('Pases de temporada: ' + passes.map(x => `${x.n} (${x.s}, ${x.cats.length} págs.)`).join(', ')); }
