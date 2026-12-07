@@ -167,6 +167,7 @@ try {
       if (vs.length && /character|backpack|pickaxe|glider/.test(o.ti)) o.v = vs.slice(0, 6);
       return o;
     };
+    try { const bp = (j.seasonPasses || []).find(x => x.modeId === 'br'); let n = 0; for (const c of bp?.categories || []) for (const pg of c.pages || []) for (const e of pg.entries || []) if (e.type !== 'Reward' && n++ < 4) console.log('QDIAG ' + c.title + ' ' + JSON.stringify(e).slice(0, 1800)); console.log('QDIAG claves pase ' + Object.keys(bp || {}).join(',')); for (const k of Object.keys(bp || {})) if (!['categories'].includes(k)) console.log('QDIAG ' + k + '=' + JSON.stringify(bp[k]).slice(0, 600)); } catch (e) { console.log('QDIAG ' + e.message); }
     const passes = (j.seasonPasses || []).map(sp => {
       let cur = '';
       const cats = (sp.categories || []).map(c => ({ id: c.id, t: c.title || '', sub: c.subTitle || '', img: c.image || '', pages: (c.pages || []).map(pg => (pg.entries || []).map(e => {
