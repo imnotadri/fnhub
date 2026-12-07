@@ -186,6 +186,18 @@ try {
       for (const b of qj.questBundles || []) for (const q of b.quests || []) if (q.quest?.id) qmap.set(q.quest.id, { n: q.quest.displayName || '', r: (q.quest.rewards || []).map(x => x.grantedItem).filter(it => it && it.type?.template !== 'AccountResource') });
       console.log('Misiones: ' + qmap.size);
     } catch (e) { console.log('Misiones: ' + e.message); }
+    // estilos de objetos que no están en el pase (o que Osirion no trae): se buscan en Fortnite-API por el nombre interno del set
+    try {
+      const keys = new Set(), need = [];
+      const allTok = [...(j.seasonPasses || []).flatMap(sp => (sp.categories || []).flatMap(c => (c.pages || []).flatMap(pg => (pg.entries || []).flatMap(e => (e.rewards || []).map(r => r.item))))), ...[...qmap.values()].flatMap(q => q.r)];
+      for (const it of allTok) if (it?.type?.id === 'varianttoken' && !tokRender(it)) { const k = (String(it.id).match(/^VTID_[A-Za-z]+_(.+)_[^_]+$/i) || [])[1]; if (k) keys.add(k); need.push(it); }
+      for (const k of [...keys].slice(0, 12)) {
+        const r = await fetch(`${API}/v2/cosmetics/br/search/all?language=es&matchMethod=contains&id=${encodeURIComponent(k)}`);
+        if (!r.ok) continue;
+        for (const it of (await r.json()).data || []) for (const v of it.variants || []) for (const op of v.options || []) if (op.image && op.name) optIdx.push({ id: String(it.id || '').toLowerCase(), n: op.name.toLowerCase(), i: op.image, nm: it.name || '', t: it.type?.displayValue || '' });
+      }
+      console.log(`Estilos extra de Fortnite-API para ${keys.size} sets: ${[...keys].join(', ')}`);
+    } catch (e) { console.log('Estilos extra: ' + e.message); }
     const passes = (j.seasonPasses || []).map(sp => {
       let cur = '';
       const cats = (sp.categories || []).map(c => ({ id: c.id, t: c.title || '', sub: c.subTitle || '', img: c.image || '', pages: (c.pages || []).map(pg => (pg.entries || []).map(e => {
