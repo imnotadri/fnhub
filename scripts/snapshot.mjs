@@ -150,9 +150,7 @@ try {
   } else console.log('Osirion: sin especificación JSON');
   const get = async p => { const r = await fetch('https://fnapi.osirion.gg' + p, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)', accept: 'application/json' } }); if (!r.ok) throw new Error(p + ' HTTP ' + r.status); return r.json(); };
   const shape = (v, d = 0) => Array.isArray(v) ? `[${v.length}]${v.length ? shape(v[0], d + 1) : ''}` : v && typeof v === 'object' ? (d > 3 ? '{…}' : '{' + Object.keys(v).slice(0, 30).map(k => k + ':' + shape(v[k], d + 1)).join(',') + '}') : typeof v;
-  for (const pth of ['/v1/season-passes?lang=es', '/v1/season-passes/battle-pass?lang=es']) {
-    try { const j = await get(pth); const t = JSON.stringify(j); console.log('PASEOSI ' + pth + ' tam=' + t.length + ' forma=' + shape(j).slice(0, 1500)); console.log('PASEOSI muestra ' + t.slice(0, 2500)); } catch (e) { console.log('PASEOSI ' + pth + ' ' + e.message); }
-  }
+  try { const j = await get('/v1/season-passes?lang=es'); await writeFile('data/passes.json', JSON.stringify(j)); console.log('Pases de temporada: ' + (j.seasonPasses || []).map(x => x.passName + ' (' + x.seasonName + ')').join(', ')); } catch (e) { console.log('Pases de temporada: ' + e.message); }
   const shop = await get('/v1/shop/item-shop?lang=es');
   // versión reducida para la app: fotos de cada estilo, enlace, fondos de sección y más vendidos de España
   const slimO = {};
