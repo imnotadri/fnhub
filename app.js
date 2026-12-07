@@ -378,6 +378,7 @@ function applyShop() {
   snaps[day] = offers.map(o => ({ id: o.id, n: o.name, i: o.img, p: o.p, th: o.th, tl: o.tl }));
   const keep = Object.keys(snaps).sort().slice(-8); const ns = {}; for (const k of keep) ns[k] = snaps[k];
   LS.set('snaps', ns);
+  if (S.ish && S.ish.data.shopDate === S.shopDay) indexItemshop(); else { S.ish = null; loadItemshop(); }
   buildShopFilters();
   renderShop();
   updateStatus();
@@ -449,7 +450,9 @@ function renderShop() {
     const arr = [...secs].sort((a, b) => b[1].r - a[1].r || a[1].i - b[1].i);
     S.secList = arr.map(([n, x], k) => ({ n, c: x.c, id: 'sec-' + k }));
     arr.forEach(([name, x], k) => {
-      const list = orderInSection(x.l);
+      const base = orderInSection(x.l);
+      const exact = base.filter(o => o.ish).length >= base.length * .6;
+      const list = exact ? base.map((o, q) => [o, o.ish ? o.ish.k : 1e4 + q]).sort((a, b) => a[1] - b[1]).map(a => a[0]) : base;
       const f = list[0]?.colors || {};
       const bg = x.bg ? `background-image:linear-gradient(rgba(8,10,30,.15),rgba(8,10,30,.35)),url('${esc(x.bg)}')` : `background-image:linear-gradient(180deg,${hex(f.color1) || '#2b3a8f'},${hex(f.color3) || '#101433'})`;
       const isTracks = list.length > 12 && list.every(o => o.c === 'canciones');
@@ -457,9 +460,36 @@ function renderShop() {
       html += `<section class="ssec" id="sec-${k}" data-sec="${esc(name)}" style="${bg}"><h2 class="stitle">${esc(name)}</h2><div class="sgrid">${shown.map(tileHTML).join('')}</div>${shown.length < list.length ? `<button class="vertodo" data-alltracks>Ver todo</button>` : ''}</section>`;
     });
   } else html = `<div class="sgrid flat">${l.map(tileHTML).join('')}</div>`;
+  if (S.ish?.meta?.attribution?.url) html += `<p class="attr">Orden y enlaces de la tienda: <a href="${esc(S.ish.meta.attribution.url)}" target="_blank" rel="noopener">${esc(S.ish.meta.attribution.text || 'Data from itemshop.gg')}</a> · Datos: Fortnite-API</p>`;
   $('#shop').innerHTML = html;
   if (sectioned) buildSecNav();
 }
+
+/* itemshop.gg: orden exacto de Epic dentro de cada sección y enlace directo de fortnite.com */
+async function loadItemshop() {
+  try {
+    const j = await getJSON('data/itemshop.json?d=' + S.shopDay, { tries: 1, timeout: 15000 });
+    if (!j?.data?.sections || j.data.shopDate !== S.shopDay) return;
+    S.ish = j; indexItemshop(); renderShop();
+  } catch { }
+}
+function indexItemshop() {
+  if (!S.ish) return;
+  const pos = new Map(), bundles = [];
+  S.ish.data.sections.forEach((sec, si) => (sec.items || []).forEach((it, k) => {
+    const rec = { si, k, url: /^https:\/\/www\.fortnite\.com\//.test(it.sourceUrl || '') ? it.sourceUrl : '', t: sec.title };
+    if (it.type === 'Bundle') bundles.push({ rec, ids: new Set((it.contents || []).map(c => String(c.itemKey || '').split(':').pop().toLowerCase())) });
+    else { const id = String(it.id || '').toLowerCase(); if (id && !pos.has(id)) pos.set(id, rec); }
+  }));
+  for (const o of S.offers) {
+    let rec = null;
+    if (o.isB) { let best = 0; for (const b of bundles) { const n = o.items.filter(x => b.ids.has(String(x.id).toLowerCase())).length; if (n > best) { best = n; rec = b.rec; } } }
+    else rec = pos.get(String(o.m.id).toLowerCase()) || null;
+    o.ish = rec;
+    if (o.sec === 'Más artículos' && rec) { if (/vehicle/i.test(rec.t)) { o.sec = 'Accesorios de vehículo'; o.secR = -1; } else if (/also available/i.test(rec.t)) { o.sec = 'También disponible'; o.secR = -2; } }
+  }
+}
+const buyUrl = o => o?.ish?.url ? o.ish.url + (o.ish.url.includes('?') ? '&' : '?') + 'lang=es-ES' : 'https://www.fortnite.com/item-shop?lang=es-ES';
 
 /* barra fija con la sección actual y desplegable de secciones */
 let secIO = null;
@@ -534,22 +564,27 @@ function histHTML(h, day) {
 const ytThumb = id => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
 const fmtDur = sec => sec ? `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` : '';
 function bigPrice(o) { return o.p ? `<div class="pgp">${vIcon()}<b>${nf.format(o.p)}</b>${o.reg > o.p ? `<s>${nf.format(o.reg)}</s>` : ''}</div>` : '<div class="pgp"><b>Gratis</b></div>'; }
-function stageHTML(id, slides, mode) {
+function stageHTML(id, slides, mode, hidden) {
   if (!slides.length) return '';
-  return `<div class="stage" id="${id}" data-mode="${mode}"${mode === 'i' ? ' hidden' : ''}>
+  return `<div class="stage" id="${id}" data-mode="${mode}"${hidden ? ' hidden' : ''}>
 <div class="slides">${slides.map((x, k) => `<div class="slide" data-k="${k}"${x.vid ? ` data-yt="${esc(x.vid)}"` : ''}><img class="sart${x.vid ? ' cover' : ''}" src="${esc(x.img)}" alt="" ${k ? 'loading="lazy"' : ''} onerror="this.style.opacity=0"></div>`).join('')}</div>
 ${mode === 'v' ? '<div class="vctl"><button data-vplay aria-label="Pausa">❚❚</button><button data-vmute aria-label="Sonido">🔇</button></div>' : ''}
 ${slides.length > 1 ? `<button class="sl-nav prev" data-sl="-1" aria-label="Anterior">‹</button><button class="sl-nav next" data-sl="1" aria-label="Siguiente">›</button>` : ''}
 <p class="cap">${esc(slides[0].n || '')}</p>
-${slides.length > 1 ? `<div class="dots">${slides.map((_, k) => `<i${k ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
-</div>`;
+${slides.length > 1 && slides.length <= 12 ? `<div class="dots">${slides.map((_, k) => `<i${k ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
+</div>${mode === 'i' && slides.length > 1 ? `<div class="thumbs" data-for="${id}">${slides.map((x, k) => `<button class="thb${k ? '' : ' on'}" data-th="${k}" aria-label="${esc(x.n || 'Imagen ' + (k + 1))}"><img src="${esc(x.img)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
 }
 function openOffer(o) {
   S.cur = { type: 'o', key: o.key };
   const items = o.isB ? o.items : [o.m];
   const vids = items.map(it => ({ n: it.n, vid: it.vid || '', img: it.vid ? ytThumb(it.vid) : (o.isB ? it.imgL || it.img : o.img) }));
   const hasVid = vids.some(v => v.vid);
-  const gal = (() => { const g = galleryList(o.isB ? null : o.m, o.gal); if (o.isB) for (const it of o.items) for (const x of galleryList(it)) g.push([it.n, x[1]]); return g.length ? g : [['', o.img]]; })().map(([l, u]) => ({ n: l, img: u }));
+  const gal = (() => {
+    const g = galleryList(o.isB ? null : o.m, o.gal);
+    if (o.isB) for (const it of o.items) for (const x of galleryList(it)) g.push([it.n, x[1]]);
+    else for (const v of o.m.v || []) for (const op of v.o) if (g.length < 36 && !g.some(x => x[1] === op.i)) g.push([`Estilo · ${op.n || v.c}`, op.i]);
+    return g.length ? g : [['', o.img]];
+  })().map(([l, u]) => ({ n: l, img: u }));
   const parent = !o.isB ? S.offers.find(b => b.isB && b.items.some(x => x.id === o.m.id)) : null;
   const c1 = hex(o.colors?.color1) || '#3b4a9a', c3 = hex(o.colors?.color3) || '#11143a';
   const sec = S.offers.find(x => x.sec === o.sec && x.bg);
@@ -562,14 +597,14 @@ function openOffer(o) {
 <div class="pgbar"><button class="back" data-close>‹ <span>Tienda</span></button></div>
 <div class="pgh">${tags ? `<div class="tgs static">${tags}</div>` : ''}${typeLn ? `<div class="typeln">${typeLn}</div>` : ''}
 <h1 class="pgt">${esc(o.name)}</h1>${o.isB ? '<p class="pgsub">Precio de los objetos incluidos:</p>' : ''}${bigPrice(o)}</div>
-${hasVid ? '<div class="mtabs"><button class="on" data-mt="v">Vídeo</button><button data-mt="i">Imágenes</button></div>' : ''}
-${hasVid ? stageHTML('stv', vids, 'v') : ''}${stageHTML('sti', gal, hasVid ? 'i' : 'iv')}
+${hasVid ? '<div class="mtabs"><button class="on" data-mt="i">Imágenes</button><button data-mt="v">Vídeo</button></div>' : ''}
+${stageHTML('sti', gal, 'i', false)}${hasVid ? stageHTML('stv', vids, 'v', true) : ''}
 <div class="pgbody">
 ${o.m.k === 'track' && !o.isB ? `<div class="tinfo"><span>Pista de improvisación</span>${o.m.yr ? `<span>${esc(o.m.yr)}</span>` : ''}${o.m.dur ? `<span>${fmtDur(o.m.dur)}</span>` : ''}</div><p class="dtxt">${esc(o.m.art)}${o.m.d && o.m.d !== o.m.art ? '' : ''}</p>` : ''}
 ${desc.map(t => `<p class="dtxt">${esc(t)}</p>`).join('')}
 ${outTxt ? `<p class="fine">${esc(outTxt)}</p>` : ''}
 ${bigPrice(o)}
-<a class="buyb" href="https://www.fortnite.com/item-shop?lang=es-ES" target="_blank" rel="noopener" data-buy="${esc(o.name)}">Comprar en Fortnite</a>
+<a class="buyb" href="${esc(buyUrl(o))}" target="_blank" rel="noopener"${o.ish?.url ? '' : ` data-buy="${esc(o.name)}"`}>Comprar en Fortnite</a>
 ${parent ? `<p class="partof">Forma parte de <b>${esc(parent.name)}</b></p><button class="verb" data-goto="${esc(parent.key)}">Ver oferta</button>` : ''}
 ${actionsHTML(o.id)}
 <button class="wide ghost" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? '✓ Calculadora' : '+ Calculadora'}</button>
@@ -595,6 +630,9 @@ function stageGo(st, k, scroll = true) {
   k = Math.max(0, Math.min(sls.length - 1, k));
   if (scroll) sl.scrollTo({ left: k * sl.clientWidth, behavior: 'smooth' });
   st.querySelectorAll('.dots i').forEach((d, x) => d.classList.toggle('on', x === k));
+  sls.forEach((s2, x) => s2.classList.toggle('cur', x === k));
+  const tb = $(`.sheet .thumbs[data-for="${st.id}"]`);
+  if (tb) { tb.querySelectorAll('.thb').forEach((b, x) => b.classList.toggle('on', x === k)); const b = tb.children[k]; if (b) tb.scrollTo({ left: b.offsetLeft - tb.clientWidth / 2 + b.clientWidth / 2, behavior: 'smooth' }); }
   const cap = st.querySelector('.cap'); if (cap) cap.textContent = S.stageCaps?.[st.id]?.[k] ?? cap.textContent;
   if (st.dataset.mode !== 'v' || st.hidden) return;
   sls.forEach((s, x) => { const f = s.querySelector('iframe'); if (x !== k && f) f.remove(); });
@@ -665,7 +703,7 @@ ${heroHTML(it.th, '', (() => { const g = galleryList(it); return g.length ? g : 
 ${!inShop && h.length ? `<p class="seen">${prior.length ? `Última vez en tienda: <b>${esc(fmtDay(prior[prior.length - 1]))}</b> · hace ${plural(diffDays(prior[prior.length - 1], S.shopDay || today), 'día', 'días')}` : 'Nunca ha estado en la tienda'}</p>` : ''}
 ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
 ${actionsHTML(it.id)}
-${inShop ? `<div class="two"><a class="wide buy" href="https://www.fortnite.com/item-shop?lang=es-ES" target="_blank" rel="noopener" data-buy="${esc(it.n)}">Comprar en Fortnite</a><button class="wide ghost" data-goto="${esc(inShop.key)}">Ver oferta</button></div>` : ''}
+${inShop ? `<div class="two"><a class="wide buy" href="${esc(buyUrl(inShop))}" target="_blank" rel="noopener"${inShop.ish?.url ? '' : ` data-buy="${esc(it.n)}"`}>Comprar en Fortnite</a><button class="wide ghost" data-goto="${esc(inShop.key)}">Ver oferta</button></div>` : ''}
 ${mediaHTML(it, [])}
 <div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
 <div class="h3">Historial en la tienda</div>${histHTML(h)}
@@ -1153,8 +1191,9 @@ document.addEventListener('click', async e => {
   const buy = t.closest('[data-buy]'); if (buy) { try { navigator.clipboard.writeText(buy.dataset.buy).then(() => toast('Nombre copiado para buscarlo')).catch(() => { }); } catch { } return; }
   const sn = t.closest('[data-sl]');
   if (sn) { const st = sn.closest('.stage'); if (st) { const sl = st.querySelector('.slides'); stageGo(st, Math.round(sl.scrollLeft / sl.clientWidth) + +sn.dataset.sl); } else { const sl = $('.sheet .slides'); sl.scrollBy({ left: sl.clientWidth * +sn.dataset.sl, behavior: 'smooth' }); } return; }
+  const th = t.closest('[data-th]'); if (th) { const st = document.getElementById(th.parentNode.dataset.for); if (st) stageGo(st, +th.dataset.th); return; }
   const mt = t.closest('[data-mt]');
-  if (mt) { $$('.sheet [data-mt]').forEach(b => b.classList.toggle('on', b === mt)); const v = $('#stv'), im = $('#sti'); const showV = mt.dataset.mt === 'v'; if (v) { v.hidden = !showV; if (!showV) v.querySelectorAll('iframe').forEach(f => f.remove()); else stageGo(v, Math.round(v.querySelector('.slides').scrollLeft / v.querySelector('.slides').clientWidth), false); } if (im) im.hidden = showV; return; }
+  if (mt) { $$('.sheet [data-mt]').forEach(b => b.classList.toggle('on', b === mt)); const v = $('#stv'), im = $('#sti'); const showV = mt.dataset.mt === 'v'; if (v) { v.hidden = !showV; if (!showV) v.querySelectorAll('iframe').forEach(f => f.remove()); else stageGo(v, Math.round(v.querySelector('.slides').scrollLeft / v.querySelector('.slides').clientWidth), false); } if (im) { im.hidden = showV; const tb = $('.sheet .thumbs[data-for="sti"]'); if (tb) tb.hidden = showV; } return; }
   const vm = t.closest('[data-vmute]'); if (vm) { const st = vm.closest('.stage'); const m = st.dataset.muted === '1'; ytCmd(st, m ? 'unMute' : 'mute'); st.dataset.muted = m ? '' : '1'; vm.textContent = m ? '🔊' : '🔇'; return; }
   const vp = t.closest('[data-vplay]'); if (vp) { const st = vp.closest('.stage'); const p = st.dataset.paused === '1'; ytCmd(st, p ? 'playVideo' : 'pauseVideo'); st.dataset.paused = p ? '' : '1'; vp.textContent = p ? '❚❚' : '▶'; return; }
   const wq = t.closest('[data-wishq]'); if (wq) { e.stopPropagation(); const on = toggleFlag(wq.dataset.wishq, 'w'); $$(`[data-wishq="${CSS.escape(wq.dataset.wishq)}"]`).forEach(b => b.classList.toggle('on', on)); return; }
