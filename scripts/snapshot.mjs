@@ -3,6 +3,10 @@
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 
+// ninguna petición puede quedarse colgada: 30 s como máximo
+const _fetch = globalThis.fetch;
+globalThis.fetch = (u, o = {}) => _fetch(u, { ...o, signal: o.signal || AbortSignal.timeout(30000) });
+
 const API = 'https://fortnite-api.com';
 const day = d => new Date(d).toISOString().slice(0, 10);
 
