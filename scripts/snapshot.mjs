@@ -187,31 +187,19 @@ try {
       } catch { }
     }
     if (!out[d.id]) {
-      let MT = null;
-      for (const m of ['', 'partial', 'fuzzy', 'includes', 'like', 'Contains', 'CONTAINS', 'startsWith', 'exact', 'full']) {
-        try { const r = await fetch(`https://fnapi.osirion.gg/v1/cosmetics/search?name=Jonesy&lang=en${m ? '&matchType=' + m : ''}`); const t = await r.text(); if (!/VALIDATION_ERROR/.test(t)) { MT = m; console.log('matchType válido: "' + m + '" · ' + t.slice(0, 300)); break; } } catch { }
-      }
-      for (const [nm, lang] of [[d.search, 'en'], ['Jonesy', 'en'], [d.title, 'es']]) {
+      const MT = '';
+      for (const [nm, lang] of [[d.search, 'en'], [d.title, 'es']]) {
         try {
           const r = await fetch(`https://fnapi.osirion.gg/v1/cosmetics/search?name=${encodeURIComponent(nm)}${MT ? '&matchType=' + MT : ''}&lang=${lang}`, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)' } });
           const j = await r.json(); const arr = Array.isArray(j) ? j : (j.cosmetics || j.data || j.items || j.results || []);
-          const hit = arr.find(c => /gold|oro/i.test(JSON.stringify(c.name || c))) || (nm !== 'Jonesy' ? arr[0] : null);
+          const nz = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+          const hit = arr.find(c => nz(c.name) === nz(d.search) || nz(c.name) === nz(d.title)) || null;
           console.log('Osirion busca ' + nm + ': ' + arr.length + ' · ' + arr.slice(0, 6).map(c => c.name || c.id).join(', ') + (arr[0] ? ' · claves: ' + Object.keys(arr[0]).join(',') : ' · respuesta: ' + JSON.stringify(j).slice(0, 200)));
           if (hit) { out[d.id] = { img: hit.iconUrl || hit.images?.featured || hit.images?.icon || hit.icon || '', name: hit.name, id: hit.id, src: 'osirion' }; console.log('Drop ' + d.id + ' → Osirion ' + hit.name + ' ' + out[d.id].img); break; }
         } catch (e) { console.log('Osirion busca: ' + e.message); }
       }
     }
-    if (!out[d.id]) {
-      console.log('Drop ' + d.id + ' sin imagen exacta');
-      try { const r = await fetch(`${API}/v2/cosmetics/br/search/all?name=Jonesy&matchMethod=contains&searchLanguage=en&language=en`); const j = await r.json(); console.log('Jonesys: ' + (j.data || []).filter(c => /gold|oro/i.test(c.name + ' ' + (c.description || ''))).map(c => c.name + ' [' + c.id + ' ' + c.added?.slice(0, 10) + ']').join(' | ')); } catch { }
-      try {
-        const sp = await (await fetch('https://fnapi.osirion.gg/openapi.json')).json();
-        const cp = Object.entries(sp.paths || {}).filter(([k]) => /cosmetic/i.test(k));
-        const mt = (sp.paths['/v1/cosmetics/search']?.get?.parameters || []).find(x => x.name === 'matchType');
-        console.log('Osirion matchType: ' + JSON.stringify(mt?.schema || mt).slice(0, 300));
-      } catch (e) { console.log('osirion spec: ' + e.message); }
-      try { const r = await fetch(`${API}/v2/cosmetics/new?language=en`); const j = await r.json(); console.log('Nuevos con oro/gold: ' + (j.data?.items?.br || []).filter(c => /gold|jonesy/i.test(c.name)).map(c => c.name + ' [' + c.id + ']').join(' | ')); } catch { }
-    }
+    if (!out[d.id]) console.log('Drop ' + d.id + ' sin imagen exacta en Fortnite-API ni en Osirion');
   }
   await writeFile('data/drops-img.json', JSON.stringify(out));
 } catch (e) { console.log('Imágenes de drops: ' + e.message); }

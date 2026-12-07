@@ -1008,18 +1008,17 @@ async function loadDrops() {
   try { const j = await getJSON('data/drops.json?t=' + Date.now(), { tries: 2 }); S.drops = j.items || []; S.dropsUpd = j.updated; LS.set('drops', j); }
   catch { const c = LS.get('drops', null); S.drops = c?.items || []; S.dropsUpd = c?.updated; }
   S.dropsAt = Date.now();
-  for (const d of S.drops) if (d.search && !d.img) {
-    getJSON(`${API}/v2/cosmetics/br/search?name=${encodeURIComponent(d.search)}&searchLanguage=en&language=es`, { tries: 1, timeout: 10000 })
-      .then(j => { const x = j.data; if (x) { d.img = x.images?.featured || x.images?.icon; d.item = slim(x, 'br'); if (S.view === 'drops') renderDrops(); dropBanner(); } }).catch(() => { });
-  }
+  try { const im = await getJSON('data/drops-img.json?t=' + Date.now(), { tries: 1, timeout: 10000 }); for (const d of S.drops) if (im[d.id]?.img) d.img = im[d.id].img; } catch { }
+  if (S.view === 'drops') renderDrops();
   dropBanner();
 }
 const dropState = d => { const now = Date.now(), a = Date.parse(d.start), b = Date.parse(d.end); return b <= now ? 'end' : a > now ? 'soon' : 'live'; };
 const DTYPE = { twitch: 'Twitch Drop', event: 'Recompensa de evento', code: 'Código oficial', free: 'Gratis', quest: 'Misiones' };
 function dropCard(d) {
   const st = dropState(d);
+  if (!d.img && S.news) { const key = norm(d.search || d.title).split(' ').filter(w => w.length > 3); const n = S.news.find(x => x.image && key.some(w => norm(x.title + ' ' + x.body).includes(w))); if (n) d.img = n.image; }
   return `<article class="drop${st === 'live' ? ' live' : ''}">
-<div class="dimg t-${d.item?.th || 'epic'}">${d.img ? `<img src="${esc(d.img)}" alt="" loading="lazy">` : '<svg><use href="#i-gift"/></svg>'}</div>
+<div class="dimg t-${/oro|gold|dorad/i.test(d.title) ? 'mythic' : d.item?.th || 'epic'}">${d.img ? `<img src="${esc(d.img)}" alt="" loading="lazy">` : '<svg><use href="#i-gift"/></svg>'}</div>
 <div class="dtx"><div class="badges" style="position:static;margin-bottom:6px"><span class="bd ${st === 'live' ? 'shop' : 'ok'}">${st === 'live' ? '● Activo' : 'Próximamente'}</span><span class="bd">${esc(DTYPE[d.type] || 'Recompensa')}</span></div>
 <h3>${esc(d.title)}</h3><p class="dsub" style="margin:2px 0 8px">${esc(d.reward || '')}</p>
 <div class="cdw"><span>${st === 'live' ? 'Termina en' : 'Empieza en'}</span><b data-end="${esc(st === 'live' ? d.end : d.start)}">${fmtLeft(Date.parse(st === 'live' ? d.end : d.start) - Date.now())}</b></div>
