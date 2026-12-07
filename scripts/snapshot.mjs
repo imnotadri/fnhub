@@ -167,7 +167,14 @@ try {
       if (vs.length && /character|backpack|pickaxe|glider/.test(o.ti)) o.v = vs.slice(0, 6);
       return o;
     };
-    try { const bp = (j.seasonPasses || []).find(x => x.modeId === 'br'); let n = 0; for (const c of bp?.categories || []) for (const pg of c.pages || []) for (const e of pg.entries || []) if (e.type !== 'Reward' && n++ < 4) console.log('QDIAG ' + c.title + ' ' + JSON.stringify(e).slice(0, 1800)); console.log('QDIAG claves pase ' + Object.keys(bp || {}).join(',')); for (const k of Object.keys(bp || {})) if (!['categories'].includes(k)) console.log('QDIAG ' + k + '=' + JSON.stringify(bp[k]).slice(0, 600)); } catch (e) { console.log('QDIAG ' + e.message); }
+    try {
+      const qp = Object.keys(spec?.paths || {}).filter(k => /quest|challenge|mission/i.test(k));
+      console.log('QDIAG rutas misiones: ' + qp.join(' | '));
+      for (const k of qp) console.log('QDIAG ' + k + ' params: ' + (Object.values(spec.paths[k])[0]?.parameters || []).map(x => x.name + (x.required ? '*' : '') + '(' + x.in + ')').join(','));
+      for (const pth of ['/v1/quests/QuestBundle_S44_BR_SproutKeep_Redeem_P01?lang=es', '/v1/quests?lang=es', '/v1/quests/bundles/QuestBundle_S44_BR_SproutKeep_Redeem_P01?lang=es', '/v1/quests/Quest_S44_BR_SproutKeep_Redeem_P01_Q01?lang=es']) {
+        try { const r = await fetch('https://fnapi.osirion.gg' + pth, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)' } }); const t = await r.text(); console.log('QDIAG ' + pth + ' → ' + r.status + ' ' + t.slice(0, 1500)); } catch (e) { console.log('QDIAG ' + pth + ' ' + e.message); }
+      }
+    } catch (e) { console.log('QDIAG ' + e.message); }
     const passes = (j.seasonPasses || []).map(sp => {
       let cur = '';
       const cats = (sp.categories || []).map(c => ({ id: c.id, t: c.title || '', sub: c.subTitle || '', img: c.image || '', pages: (c.pages || []).map(pg => (pg.entries || []).map(e => {
