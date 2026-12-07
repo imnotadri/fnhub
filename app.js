@@ -451,7 +451,10 @@ function renderShop() {
     const secs = new Map();
     for (const o of l) { if (!secs.has(o.sec)) secs.set(o.sec, { i: o.secI, r: o.secR, c: o.secC, bg: '', l: [] }); const x = secs.get(o.sec); x.l.push(o); if (!x.bg && o.bg) x.bg = o.bg; }
     const arr = [...secs].sort((a, b) => b[1].r - a[1].r || a[1].i - b[1].i);
-    S.secList = arr.map(([n, x], k) => { const f = x.l[0]?.colors || {}; return { n, c: x.c, id: 'sec-' + k, bg: x.bg ? `url('${x.bg.replace(/'/g, '%27')}')` : `linear-gradient(180deg,${hex(f.color1) || '#2b3a8f'},${hex(f.color3) || '#101433'})` }; });
+    S.secList = arr.map(([n, x], k) => {
+      const lead = orderInSection(x.l)[0] || x.l[0], f = lead?.colors || {};
+      return { n, c: x.c, id: 'sec-' + k, bg: { k: n, img: x.bg || lead?.img || '', c1: hex(f.color1) || '#3a4bb0', c2: hex(f.color2) || hex(f.color1) || '#2a3590', c3: hex(f.color3) || '#0f1338', th: secTheme(n, x.l) } };
+    });
     arr.forEach(([name, x], k) => {
       const base = orderInSection(x.l);
       const exact = base.filter(o => o.ish).length >= base.length * .6;
@@ -465,7 +468,7 @@ function renderShop() {
   } else html = `<div class="sgrid flat">${l.map(tileHTML).join('')}</div>`;
   if (sectioned && S.packs?.length) {
     const club = S.packs.filter(p => p.club), packs = S.packs.filter(p => !p.club);
-    S.secList.push({ n: 'Lotes y ofertas especiales', c: '', id: 'sec-packs', bg: 'linear-gradient(180deg,#3a1d6e,#140a33)' });
+    S.secList.push({ n: 'Lotes y ofertas especiales', c: '', id: 'sec-packs', bg: { k: 'packs', img: S.packs[0]?.wide || '', c1: '#6a3cff', c2: '#3a1d9e', c3: '#120a36', th: 'glow' } });
     html += `<section class="ssec" id="sec-packs" data-sec="Lotes y ofertas especiales" data-k="${S.secList.length - 1}"><h2 class="stitle">Lotes y ofertas especiales</h2>
 <p class="pkintro">Mejora tu experiencia de Fortnite con estos packs que incluyen trajes, accesorios, misiones, paVos adicionales y mucho más. Se compran con dinero real en la Epic Games Store.</p>
 <div class="pkgrid">${packs.map(p => `<a class="pk" href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.wide || p.tall)}" alt="" loading="lazy"><div><b>${esc(p.t)}</b><span>${esc(p.p)}${p.po && p.po !== p.p ? ` <s>${esc(p.po)}</s>` : ''}</span>${p.end && Date.parse(p.end) - Date.now() < 30 * 864e5 ? `<em>Hasta el ${esc(fShort.format(new Date(p.end)))}</em>` : ''}</div></a>`).join('')}</div>
@@ -475,6 +478,23 @@ ${club.map(p => `<a class="pkclub" href="${esc(p.url)}" target="_blank" rel="noo
   $('#shop').innerHTML = html;
   if (sectioned) buildSecNav(); else setSecBg(null);
   watchCycles();
+}
+
+/* tema visual de cada sección para su fondo */
+function secTheme(name, list) {
+  const n = norm(name);
+  if (/star ?wars/.test(n)) return 'starwars';
+  if (/invern|navid|elf on the shelf|elfo|nieve|winter|helad|festival de invierno/.test(n)) return 'winter';
+  if (/pistas|jam|musica|cancion/.test(n)) return 'music';
+  if (/vehicul|motores|racing|mustang|mercedes|takumi|recoil|porsche|ferrari|lamborghini/.test(n)) return 'speed';
+  if (/hololive|miku|doki|anime|kawaii/.test(n)) return 'anime';
+  if (/lego/.test(n)) return 'lego';
+  const cnt = {}; for (const o of list) if (isCollab(o.th) || o.th === 'xmas' || o.th === 'halloween') cnt[o.th] = (cnt[o.th] || 0) + 1;
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] >= list.length * .4) return { xmas: 'winter', frozen: 'winter', icon: 'stage', gaming: 'neon', lamborghini: 'speed' }[top[0]] || top[0];
+  if (list.every(o => o.c === 'canciones')) return 'music';
+  if (list.every(o => o.c === 'vehiculos')) return 'speed';
+  return 'glow';
 }
 
 /* las tarjetas cambian solas de estilo, como en fortnite.com */
@@ -498,13 +518,17 @@ function watchCycles() {
 /* el fondo de toda la app cambia según la sección en la que estás */
 function setSecBg(bg) {
   const a = $('#secbg'); if (!a) return;
-  const key = bg || '';
+  const key = bg ? bg.k : '';
   if (a.dataset.k === key) return;
   a.dataset.k = key;
   const layers = a.children, next = layers[a.dataset.f === '1' ? 0 : 1], prev = layers[a.dataset.f === '1' ? 1 : 0];
   a.dataset.f = a.dataset.f === '1' ? '0' : '1';
-  next.style.backgroundImage = bg || 'none';
-  next.classList.add('on'); prev.classList.remove('on');
+  if (bg) {
+    next.className = 'sb-' + bg.th;
+    next.style.cssText = `--c1:${bg.c1};--c2:${bg.c2};--c3:${bg.c3}`;
+    next.innerHTML = `<b class="sb-tint"></b>${bg.img ? `<b class="sb-art" style="background-image:url('${String(bg.img).replace(/'/g, '%27')}')"></b>` : ''}<b class="sb-pat"></b><b class="sb-grain"></b>`;
+  }
+  requestAnimationFrame(() => { next.classList.add('on'); prev.classList.remove('on'); });
   document.body.classList.toggle('has-secbg', !!bg);
 }
 
