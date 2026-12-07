@@ -450,3 +450,5 @@ select,.inp{height:44px;border-radius:12px;background:#15103d;border:1px solid v
 .fold summary::after{content:"";width:10px;height:10px;border-right:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(45deg);transition:transform .2s;margin-right:6px}
 .fold[open] summary::after{transform:rotate(-135deg)}
 .fold .grid{padding:0 12px 14px}
+.wide.buy{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.two .wide.ghost{font-size:14px}

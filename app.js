@@ -502,7 +502,7 @@ ${heroHTML(o.th, st, (() => { const g = galleryList(o.isB ? null : o.m, o.gal); 
 ${o.hk ? `<p class="seen">${o.isNew ? '<b>Primera vez en la tienda</b>' : o.cont ? 'Ya estaba ayer en la tienda' : `Última vez en tienda: <b>${esc(fmtDay(o.last))}</b> · hace ${plural(o.away, 'día', 'días')}`}</p>` : ''}
 ${!o.isB && o.m.d ? `<p class="desc">${esc(o.m.d)}</p>` : ''}
 ${actionsHTML(o.id)}
-<div class="two"><button class="wide" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? 'Quitar de la calculadora' : 'A la calculadora'}</button><button class="wide ghost" data-shareo="${esc(o.key)}">Compartir</button></div>
+<div class="two"><a class="wide buy" href="https://www.fortnite.com/item-shop?lang=es-ES" target="_blank" rel="noopener" data-buy="${esc(o.name)}">Comprar en Fortnite</a><button class="wide ghost" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? '✓ Calculadora' : '+ Calculadora'}</button></div>
 ${mediaHTML(o.isB ? null : o.m, [])}
 <div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
 ${o.items.length > 1 ? `<div class="h3">Incluye ${o.items.length} objetos</div><div class="mini">${o.items.map(it => itemCard(it)).join('')}</div>` : ''}
@@ -571,7 +571,7 @@ ${heroHTML(it.th, '', (() => { const g = galleryList(it); return g.length ? g : 
 ${!inShop && h.length ? `<p class="seen">${prior.length ? `Última vez en tienda: <b>${esc(fmtDay(prior[prior.length - 1]))}</b> · hace ${plural(diffDays(prior[prior.length - 1], S.shopDay || today), 'día', 'días')}` : 'Nunca ha estado en la tienda'}</p>` : ''}
 ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
 ${actionsHTML(it.id)}
-${inShop ? `<button class="wide ghost" data-goto="${esc(inShop.key)}">Ver en la tienda</button>` : ''}
+${inShop ? `<div class="two"><a class="wide buy" href="https://www.fortnite.com/item-shop?lang=es-ES" target="_blank" rel="noopener" data-buy="${esc(it.n)}">Comprar en Fortnite</a><button class="wide ghost" data-goto="${esc(inShop.key)}">Ver oferta</button></div>` : ''}
 ${mediaHTML(it, [])}
 <div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
 <div class="h3">Historial en la tienda</div>${histHTML(h)}
@@ -1007,101 +1007,6 @@ async function loadHistoryPrices() {
     LS.set('prices', prices); LS.set('pricedDays', [...done].slice(-400));
   } catch { }
 }
-/* ================= compartir imagen ================= */
-function themeColors(th, colors) {
-  const c1 = hex(colors?.color1), c3 = hex(colors?.color3) || hex(colors?.color2);
-  if (RARITY_THEME[th] && c1) return [c1, c3 || '#0b0b1a'];
-  const el = document.createElement('div'); el.className = 't-' + th; el.style.display = 'none'; document.body.appendChild(el);
-  const cs = getComputedStyle(el), r = [cs.getPropertyValue('--a').trim() || '#2a2f45', cs.getPropertyValue('--b').trim() || '#0d1020'];
-  el.remove(); return r;
-}
-function loadImg(src, cors = true) {
-  return new Promise(res => {
-    if (!src) return res(null);
-    const im = new Image(); if (cors) im.crossOrigin = 'anonymous';
-    const t = setTimeout(() => res(null), 8000);
-    im.onload = () => { clearTimeout(t); res(im); }; im.onerror = () => { clearTimeout(t); res(null); };
-    im.src = src;
-  });
-}
-function rr(cx, x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
-function wrapText(cx, txt, maxW, maxLines) {
-  const words = String(txt).split(/\s+/), lines = []; let cur = '';
-  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (cx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
-  if (cur) lines.push(cur);
-  if (lines.length > maxLines) { lines.length = maxLines; let l = lines[maxLines - 1]; while (cx.measureText(l + '…').width > maxW && l.length) l = l.slice(0, -1); lines[maxLines - 1] = l + '…'; }
-  return lines;
-}
-function coin(cx, x, y, r) {
-  const g = cx.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, '#9fe6ff'); g.addColorStop(1, '#1e7bff');
-  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); cx.lineWidth = r * .14; cx.strokeStyle = '#fff'; cx.stroke();
-  cx.fillStyle = '#fff'; cx.font = `900 italic ${r * 1.3}px BC, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('V', x, y + r * .06); cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
-}
-async function buildShare(list, title) {
-  const MAX = 24, items = list.slice(0, MAX), extra = list.length - items.length;
-  const W = 1080, P = 36, G = 18, cols = items.length === 1 ? 1 : 3;
-  const cw = items.length === 1 ? W - P * 2 : (W - P * 2 - G * (cols - 1)) / cols, ch = items.length === 1 ? 1180 : cw * 1.36;
-  const rows = Math.ceil(items.length / cols), HEAD = 250, FOOT = extra > 0 ? 150 : 100;
-  const H = HEAD + rows * ch + (rows - 1) * G + FOOT;
-  try { await Promise.all(['900 italic 40px BC', '800 italic 40px BC', '700 20px BW', '600 20px BW'].map(f => document.fonts.load(f))); } catch { }
-  const [logo, ...imgs] = await Promise.all([loadImg('icons/icon-192.png', false), ...items.map(o => loadImg(o.img))]);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
-  // fondo
-  cx.fillStyle = '#07051a'; cx.fillRect(0, 0, W, H);
-  for (const [x, y, r, c] of [[0, 0, 700, 'rgba(138,60,255,.45)'], [W, 300, 700, 'rgba(30,123,255,.35)'], [W / 2, H, 800, 'rgba(58,215,255,.18)']]) { const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(0, 0, W, H); }
-  // cabecera
-  if (logo) { cx.save(); rr(cx, P, 40, 96, 96, 24); cx.clip(); cx.drawImage(logo, P, 40, 96, 96); cx.restore(); }
-  cx.fillStyle = '#fff'; cx.font = '900 italic 64px BC, sans-serif'; cx.fillText('FN HUB', P + 120, 100);
-  cx.fillStyle = '#a9a3d6'; cx.font = '600 28px BW, sans-serif'; cx.fillText('Tienda de Fortnite · ' + fLong.format(new Date(S.shopDay + 'T12:00:00Z')), P + 122, 136);
-  cx.fillStyle = '#ffd60a'; cx.font = '900 italic 54px BC, sans-serif'; cx.fillText(title.toUpperCase(), P, 220);
-  // tarjetas
-  items.forEach((o, i) => {
-    const x = P + (i % cols) * (cw + G), y = HEAD + Math.floor(i / cols) * (ch + G);
-    const [a, b] = themeColors(o.th, o.colors);
-    cx.save(); rr(cx, x, y, cw, ch, 26); cx.clip();
-    const g = cx.createRadialGradient(x + cw / 2, y + ch * .32, 10, x + cw / 2, y + ch * .4, ch * .8); g.addColorStop(0, a); g.addColorStop(1, b);
-    cx.fillStyle = g; cx.fillRect(x, y, cw, ch);
-    const im = imgs[i];
-    if (im) { const bw = cw * .96, bh = ch * .78, s = Math.min(bw / im.width, bh / im.height), dw = im.width * s, dh = im.height * s; cx.drawImage(im, x + (cw - dw) / 2, y + ch * .02 + (bh - dh), dw, dh); }
-    const sg = cx.createLinearGradient(0, y + ch * .55, 0, y + ch); sg.addColorStop(0, 'rgba(5,3,20,0)'); sg.addColorStop(.45, 'rgba(5,3,20,.8)'); sg.addColorStop(1, 'rgba(5,3,20,.95)');
-    cx.fillStyle = sg; cx.fillRect(x, y + ch * .55, cw, ch * .45);
-    const big = items.length === 1, fs = big ? 76 : 34;
-    cx.fillStyle = '#fff'; cx.font = `900 italic ${fs}px BC, sans-serif`;
-    const lines = wrapText(cx, o.name.toUpperCase(), cw - 32, 2);
-    const priceY = y + ch - (big ? 44 : 22);
-    lines.forEach((l, k) => cx.fillText(l, x + 16, priceY - (big ? 70 : 38) - (lines.length - 1 - k) * fs * .95));
-    if (o.p === 0) { cx.fillStyle = '#38e07b'; cx.font = `900 italic ${big ? 60 : 30}px BC, sans-serif`; cx.fillText('GRATIS', x + 16, priceY); }
-    else { const r = big ? 26 : 13; coin(cx, x + 16 + r, priceY - r * .75, r); cx.fillStyle = '#fff'; cx.font = `900 italic ${big ? 60 : 30}px BC, sans-serif`; cx.fillText(nf.format(o.p), x + 22 + r * 2, priceY); }
-    const tag = o.isNew ? ['NUEVO', '#ffd60a', '#211800'] : (o.hk && !o.cont && o.away > 1) ? [`VUELVE · ${o.away} DÍAS`, '#3ad7ff', '#001a26'] : null;
-    if (tag) { cx.font = `800 ${big ? 30 : 18}px BW, sans-serif`; const tw = cx.measureText(tag[0]).width + 20; cx.fillStyle = tag[1]; rr(cx, x + 12, y + 12, tw, big ? 46 : 32, 10); cx.fill(); cx.fillStyle = tag[2]; cx.fillText(tag[0], x + 22, y + (big ? 46 : 34)); }
-    cx.restore();
-  });
-  cx.fillStyle = '#a9a3d6'; cx.font = '600 26px BW, sans-serif';
-  if (extra > 0) cx.fillText(`Y ${extra} artículos más en la tienda`, P, H - 92);
-  cx.fillStyle = '#7a74ad'; cx.font = '600 22px BW, sans-serif'; cx.fillText('Hecho con FN Hub · app no oficial', P, H - 40);
-  return new Promise(res => cv.toBlob(res, 'image/png'));
-}
-async function shareList(list, title) {
-  if (!list.length) { toast('No hay artículos que compartir'); return; }
-  toast('Preparando la imagen…');
-  let blob;
-  try { blob = await buildShare(list, title); } catch { blob = null; }
-  if (!blob) { toast('No se ha podido crear la imagen'); return; }
-  const name = `FN-Hub-${S.shopDay}.png`, file = new File([blob], name, { type: 'image/png' });
-  const url = URL.createObjectURL(blob);
-  openSheet(`${grab}<div class="pad"><h2 class="dtitle">Compartir</h2><p class="dsub">${esc(title)} · ${plural(list.length, 'artículo', 'artículos')}</p>
-<img src="${url}" alt="Imagen de la tienda para compartir" style="width:100%;border-radius:16px;margin:14px 0">
-${navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="wide" data-doshare>Compartir imagen</button>' : ''}
-<p class="note">También puedes mantener pulsada la imagen para guardarla en Fotos.</p></div>`);
-  S.shareFile = file;
-}
-function openShareMenu() {
-  const view = filteredOffers(), news = S.offers.filter(o => o.isNew || (o.hk && !o.cont && !o.isNew)), wish = S.offers.filter(o => col[o.id]?.w), leave = S.offers.filter(o => leaveLabel(o.out) === 'Último día');
-  const opts = [['view', 'Lo que estoy viendo', view.length], ['news', 'Novedades y regresos', news.length], ['wish', 'Mi lista de deseos en la tienda', wish.length], ['leave', 'Último día en la tienda', leave.length]].filter(o => o[2]);
-  S.shareSets = { view: [view, 'Tienda de hoy'], news: [news, 'Novedades y regresos'], wish: [wish, 'Lo que quiero de la tienda'], leave: [leave, 'Último día en tienda'] };
-  openSheet(`${grab}<div class="menu">${opts.map(([k, t, n]) => `<button data-share="${k}"><svg><use href="#i-share"/></svg><div>${t}<span>${plural(n, 'artículo', 'artículos')}${n > 24 ? ' · se muestran los 24 primeros' : ''}</span></div></button>`).join('')}</div>`);
-}
-
 /* ================= navegación ================= */
 const MAIN = ['tienda', 'catalogo', 'drops', 'favoritos', 'noticias'];
 const ALL = [...MAIN, 'calculadora', 'historial', 'ajustes'];
@@ -1151,10 +1056,7 @@ document.addEventListener('click', async e => {
   const t = e.target;
   const fav = t.closest('[data-fav]');
   if (fav) { e.stopPropagation(); const on = toggleFlag(fav.dataset.fav, 'f'); fav.classList.toggle('on', on); fav.classList.remove('pop'); void fav.offsetWidth; fav.classList.add('pop'); return; }
-  if (t.closest('#shareBtn')) { openShareMenu(); return; }
-  const sh = t.closest('[data-share]'); if (sh) { const [l, ti] = S.shareSets[sh.dataset.share]; closeSheet(); shareList(l, ti); return; }
-  const so = t.closest('[data-shareo]'); if (so) { const o = S.offerById.get(so.dataset.shareo); if (o) { closeSheet(); shareList([o], o.isNew ? 'Nuevo en la tienda' : 'Hoy en la tienda'); } return; }
-  if (t.closest('[data-doshare]')) { try { await navigator.share({ files: [S.shareFile], title: 'Tienda de Fortnite de hoy' }); } catch { } return; }
+  const buy = t.closest('[data-buy]'); if (buy) { try { navigator.clipboard.writeText(buy.dataset.buy).then(() => toast('Nombre copiado para buscarlo')).catch(() => { }); } catch { } return; }
   const sn = t.closest('[data-sl]'); if (sn) { const sl = $('.sheet .slides'); sl.scrollBy({ left: sl.clientWidth * +sn.dataset.sl, behavior: 'smooth' }); return; }
   const vd = t.closest('[data-vid]');
   if (vd) { vd.outerHTML = `<div class="vidf"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(vd.dataset.vid)}?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Vídeo del cosmético" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; return; }
@@ -1181,7 +1083,7 @@ document.addEventListener('click', async e => {
   if (t.closest('[data-wish]')) { S.filt.wish = true; renderShop(); $('.tools').scrollIntoView({ behavior: 'smooth' }); return; }
   if (t.closest('[data-gone]')) { const g = S.gone || []; openSheet(`${grab}<div class="pad"><h2 class="dtitle">Se fueron ayer</h2><p class="dsub">${plural(g.length, 'artículo', 'artículos')} que estaban ayer y hoy ya no</p><div class="grid sm" style="margin-top:14px">${g.map(x => itemCard({ id: x.id, n: x.n, img: x.i, imgL: x.i, tl: x.tl || '', th: x.th || 'common', c: '' })).join('')}</div></div>`); return; }
   const cl = t.closest('[data-calc]');
-  if (cl) { const k = cl.dataset.calc; S.calcSel = S.calcSel.includes(k) ? S.calcSel.filter(x => x !== k) : [...S.calcSel, k]; saveCalc(); cl.textContent = S.calcSel.includes(k) ? 'Quitar de la calculadora' : 'Añadir a la calculadora'; toast(S.calcSel.includes(k) ? 'Añadido a la calculadora' : 'Quitado de la calculadora'); return; }
+  if (cl) { const k = cl.dataset.calc; S.calcSel = S.calcSel.includes(k) ? S.calcSel.filter(x => x !== k) : [...S.calcSel, k]; saveCalc(); cl.textContent = S.calcSel.includes(k) ? '✓ Calculadora' : '+ Calculadora'; toast(S.calcSel.includes(k) ? 'Añadido a la calculadora' : 'Quitado de la calculadora'); return; }
   const pk = t.closest('[data-pick]');
   if (pk) { const k = pk.dataset.pick; S.calcSel = S.calcSel.includes(k) ? S.calcSel.filter(x => x !== k) : [...S.calcSel, k]; saveCalc(); const y = scrollY; renderCalc(); scrollTo(0, y); return; }
   if (t.closest('[data-calc-clear]')) { S.calcSel = []; saveCalc(); renderCalc(); return; }
