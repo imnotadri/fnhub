@@ -100,6 +100,28 @@ try {
   } catch (e) { console.log('Sin comparación: ' + e.message); }
 } catch (e) { console.error('itemshop.gg no disponible:', e.message); }
 
+// 1c) packs de pago («Lotes y ofertas especiales») desde el catálogo público de Epic Games Store
+try {
+  const q = `query searchStoreQuery($namespace:String,$category:String,$country:String!,$locale:String,$count:Int,$sortBy:String,$sortDir:String){Catalog{searchStore(namespace:$namespace,category:$category,country:$country,locale:$locale,count:$count,sortBy:$sortBy,sortDir:$sortDir){elements{title id namespace description effectiveDate expiryDate offerType keyImages{type url} price(country:$country){totalPrice{discountPrice originalPrice currencyCode fmtPrice(locale:$locale){discountPrice originalPrice}}} offerMappings{pageSlug} urlSlug productSlug} paging{total}}}}`;
+  const vars = { namespace: 'fn', category: 'addons|digitalextras', country: 'ES', locale: 'es-ES', count: 60, sortBy: 'releaseDate', sortDir: 'DESC' };
+  const url = 'https://store.epicgames.com/graphql?operationName=searchStoreQuery&query=' + encodeURIComponent(q) + '&variables=' + encodeURIComponent(JSON.stringify(vars));
+  const r = await fetch(url, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)', accept: 'application/json' } });
+  console.log('EGS HTTP ' + r.status);
+  const j = await r.json();
+  const el = j.data?.Catalog?.searchStore?.elements || [];
+  console.log('EGS packs: ' + el.length + ' · ' + el.slice(0, 15).map(x => `${x.title} [${x.price?.totalPrice?.fmtPrice?.discountPrice}] ${String(x.effectiveDate || '').slice(0, 10)}→${String(x.expiryDate || '').slice(0, 10)} imgs:${(x.keyImages || []).map(k => k.type).join('/')}`).join(' | '));
+  if (j.errors) console.log('EGS errores: ' + JSON.stringify(j.errors).slice(0, 300));
+  if (el.length) await writeFile('data/packs.json', JSON.stringify({ date: new Date().toISOString(), items: el }));
+} catch (e) { console.error('EGS no disponible:', e.message); }
+
+// diagnóstico: ¿cuántas ofertas traen varias imágenes de estilo para la tarjeta?
+try {
+  const fa = JSON.parse(await readFile('data/shop-latest.json', 'utf8'));
+  const es = fa.data?.entries || [];
+  const multi = es.filter(e => ((e.newDisplayAsset?.materialInstances || []).length + (e.newDisplayAsset?.renderImages || []).length) > 1);
+  console.log('Tarjetas con varias imágenes: ' + multi.length + ' de ' + es.length + ' · ejemplo: ' + (multi[0] ? JSON.stringify({ name: multi[0].bundle?.name || multi[0].brItems?.[0]?.name, mi: (multi[0].newDisplayAsset.materialInstances || []).map(m => Object.keys(m.images || {})), ri: (multi[0].newDisplayAsset.renderImages || []).map(r => r.productTag) }) : '-'));
+} catch (e) { console.log('diag: ' + e.message); }
+
 // 2) catálogo ligero (no se guarda en el historial de git; se publica con la web)
 try {
   const j = await get(`${API}/v2/cosmetics?language=es&responseFlags=4`, 3);
