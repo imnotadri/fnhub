@@ -27,6 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Herramienta para analizar imágenes
+        run: npm install --no-save --no-package-lock --silent sharp@0.33 || true
       - name: Guardar tienda, historial y catálogo
         run: node scripts/snapshot.mjs
       - name: Guardar historial en el repositorio

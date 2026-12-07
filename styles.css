@@ -823,3 +823,8 @@ body:not(.has-secbg) #secbg{opacity:0}
 .bpt.vtr img{object-fit:cover;object-position:center 20%;padding:0}
 .bpt.vtr::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.55));pointer-events:none}
 .bpt.vtr .bpn,.bpt.vtr .bpc,.bpt.vtr .bpf{z-index:2}
+
+/* estilos recreados: imagen con fondo transparente sobre el fondo de rareza */
+.bpt.vtc img{object-fit:contain;object-position:center 30%;padding:6px 4px 30px}
+.bpt.vtc.w2 img{object-fit:contain;padding:6px 4px 30px}
+.bpt .swd{width:14px;height:14px}

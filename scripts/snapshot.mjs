@@ -170,7 +170,7 @@ try {
       return o;
     };
     const optIdx = [];
-    for (const sp of j.seasonPasses || []) for (const c of sp.categories || []) for (const pg of c.pages || []) for (const e of pg.entries || []) for (const r of e.rewards || []) for (const v of r.item?.variants || []) for (const op of v.options || []) if (op.icon && op.name) optIdx.push({ id: String(r.item.id || '').toLowerCase(), n: op.name.toLowerCase(), i: op.icon, nm: r.item.name || '', t: r.item.type?.name || '' });
+    for (const sp of j.seasonPasses || []) for (const c of sp.categories || []) for (const pg of c.pages || []) for (const e of pg.entries || []) for (const r of e.rewards || []) for (const v of r.item?.variants || []) for (const op of v.options || []) if (op.icon && op.name) optIdx.push({ id: String(r.item.id || '').toLowerCase(), n: op.name.toLowerCase(), i: op.icon, nm: r.item.name || '', t: r.item.type?.name || '', ch: v.name || v.channel || '', img: r.item.iconUrl || '' });
     const KIND = { character: 'character', backpack: 'backpack', backbling: 'backpack', pickaxe: 'pickaxe', glider: 'glider', contrail: 'contrail', emote: 'emote', wrap: 'wrap' };
     function tokRender(it) {
       const m = String(it.id || '').match(/^VTID_([A-Za-z]+)_(.+)_[^_]+$/i), tn = String(it.name || '').toLowerCase().trim();
@@ -194,7 +194,7 @@ try {
       for (const k of [...keys].slice(0, 12)) {
         const r = await fetch(`${API}/v2/cosmetics/br/search/all?language=es&matchMethod=contains&id=${encodeURIComponent(k)}`);
         if (!r.ok) continue;
-        for (const it of (await r.json()).data || []) for (const v of it.variants || []) for (const op of v.options || []) if (op.image && op.name) optIdx.push({ id: String(it.id || '').toLowerCase(), n: op.name.toLowerCase(), i: op.image, nm: it.name || '', t: it.type?.displayValue || '' });
+        for (const it of (await r.json()).data || []) for (const v of it.variants || []) for (const op of v.options || []) if (op.image && op.name) optIdx.push({ id: String(it.id || '').toLowerCase(), n: op.name.toLowerCase(), i: op.image, nm: it.name || '', t: it.type?.displayValue || '', ch: v.type || v.channel || '', img: it.images?.icon || it.images?.smallIcon || '' });
       }
       console.log(`Estilos extra de Fortnite-API para ${keys.size} sets: ${[...keys].join(', ')}`);
     } catch (e) { console.log('Estilos extra: ' + e.message); }
@@ -217,6 +217,83 @@ try {
       console.log(`Fichas de estilo con imagen real: ${ok.length}/${toks.length}` + (toks.length - ok.length ? ' · sin imagen: ' + toks.filter(r => !r.ri).slice(0, 8).map(r => r.id + ' «' + r.n + '»').join(', ') : ''));
     } catch (e) { console.log('Fichas de estilo: ' + e.message); }
     { let qa = 0, qf = 0; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) if (e.q) { qa++; if (e.r.length) qf++; } console.log(`Huecos de misión con recompensa: ${qf}/${qa}`); }
+    // fuera las «imágenes de estilo» que en realidad son un color liso (muestras de color)
+    try {
+      const sharp = (await import('sharp')).default;
+      const all = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ri) all.push(r);
+      const verdict = new Map();
+      for (const u of [...new Set(all.map(r => r.ri))]) {
+        try {
+          const buf = Buffer.from(await (await fetch(u)).arrayBuffer());
+          const { data, info } = await sharp(buf).resize(32, 32, { fit: 'fill' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+          const L = []; for (let k = 0; k < data.length; k += info.channels) L.push(0.299 * data[k] + 0.587 * data[k + 1] + 0.114 * data[k + 2]);
+          const m = L.reduce((a, b) => a + b, 0) / L.length, sd = Math.sqrt(L.reduce((a, b) => a + (b - m) ** 2, 0) / L.length);
+          verdict.set(u, sd);
+        } catch { verdict.set(u, -1); }
+      }
+      let drop = 0; for (const r of all) { const sd = verdict.get(r.ri); if (sd >= 0 && sd < 12) { delete r.ri; delete r.bn; delete r.bt; drop++; } }
+      console.log(`Imágenes de estilo analizadas: ${verdict.size} · lisas descartadas en ${drop} fichas · ejemplos: ` + [...verdict].slice(0, 6).map(([u, sd]) => u.split('/').pop() + '=' + Math.round(sd)).join(', '));
+    } catch (e) { console.log('Análisis de imágenes no disponible: ' + e.message + ' · se descartan todas por seguridad'); for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ri && /_Color_/i.test(r.ri)) { delete r.ri; delete r.bn; delete r.bt; } }
+    // recreación de los estilos de color: Epic solo publica una muestra de color, así que se tiñe la imagen real
+    // de cada objeto con el color exacto de esa muestra (conservando sombras y brillos)
+    try {
+      const sharp = (await import('sharp')).default;
+      await mkdir('data/styles', { recursive: true });
+      const rgb2hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; if (mx === mn) return [0, 0, l]; const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, s, l]; };
+      const hue2 = (p, q, t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+      const hsl2rgb = (h, s, l) => { if (!s) return [l * 255, l * 255, l * 255]; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, k = h / 360; return [hue2(p, q, k + 1 / 3) * 255, hue2(p, q, k) * 255, hue2(p, q, k - 1 / 3) * 255]; };
+      const hd = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+      const raw = new Map();
+      const getRaw = async u => { if (!raw.has(u)) { const buf = Buffer.from(await (await fetch(u)).arrayBuffer()); raw.set(u, await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true })); } return raw.get(u); };
+      const items = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ti !== 'varianttoken') items.push(r);
+      const KIND2 = { character: 'character', backpack: 'backpack', backbling: 'backpack', pickaxe: 'pickaxe', glider: 'glider', contrail: 'contrail' };
+      let made = 0, tried = 0;
+      for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) {
+        if (r.ti !== 'varianttoken' || r.ri || !r.img) continue;
+        const m = String(r.id).match(/^VTID_([A-Za-z]+)_(.+)_[^_]+$/i); if (!m) continue;
+        const kind = KIND2[m[1].toLowerCase()], key = m[2].toLowerCase(); if (!kind) continue;
+        const opt = tokRender({ id: r.id, name: r.n });
+        if (opt && !/color/i.test(opt.ch || '') && !/\(/.test(opt.n)) continue; // solo estilos de color
+        const base = items.find(it => it.id.toLowerCase().startsWith(kind + '_' + key) && it.img) || (opt?.img ? { img: opt.img, n: opt.nm } : null);
+        if (!base) continue;
+        tried++;
+        try {
+          const sw = await getRaw(r.img); let R = 0, G = 0, B2 = 0, n = 0;
+          for (let k = 0; k < sw.data.length; k += 4) if (sw.data[k + 3] > 200) { R += sw.data[k]; G += sw.data[k + 1]; B2 += sw.data[k + 2]; n++; }
+          if (!n) continue;
+          const [tH, tS, tL] = rgb2hsl(R / n, G / n, B2 / n);
+          const bs = await getRaw(base.img), d = bs.data, W = bs.info.width, H = bs.info.height;
+          // color dominante del objeto (el que cambia el estilo)
+          const bins = new Array(36).fill(0);
+          for (let k = 0; k < d.length; k += 4) { if (d[k + 3] < 128) continue; const [h, s, l] = rgb2hsl(d[k], d[k + 1], d[k + 2]); if (s > .3 && l > .12 && l < .92) bins[Math.floor(h / 10) % 36]++; }
+          const top = bins.indexOf(Math.max(...bins)); if (bins[top] < 200) continue;
+          let sh = 0, ss = 0, sl = 0, cnt = 0; const hc = top * 10 + 5;
+          for (let k = 0; k < d.length; k += 4) { if (d[k + 3] < 128) continue; const [h, s, l] = rgb2hsl(d[k], d[k + 1], d[k + 2]); if (s > .3 && hd(h, hc) < 18) { sh += h; ss += s; sl += l; cnt++; } }
+          const h0 = sh / cnt, S0 = ss / cnt, L0 = sl / cnt;
+          const out = Buffer.from(d);
+          for (let k = 0; k < d.length; k += 4) {
+            if (!d[k + 3]) continue;
+            const [h, s, l] = rgb2hsl(d[k], d[k + 1], d[k + 2]); if (s < .15) continue;
+            const dist = hd(h, h0); if (dist > 30) continue;
+            const w = dist < 20 ? 1 : 1 - (dist - 20) / 10;
+            const nl = Math.min(1, Math.max(0, l + (tL - L0))), ns = Math.min(1, Math.max(0, tS * (s / S0)));
+            const [nr, ng, nb] = hsl2rgb(tH, ns, nl);
+            out[k] = Math.round(d[k] * (1 - w) + nr * w); out[k + 1] = Math.round(d[k + 1] * (1 - w) + ng * w); out[k + 2] = Math.round(d[k + 2] * (1 - w) + nb * w);
+          }
+          const file = `data/styles/${r.id.toLowerCase()}.webp`;
+          await sharp(out, { raw: { width: W, height: H, channels: 4 } }).webp({ quality: 92, alphaQuality: 100 }).toFile(file);
+          r.rc = file; r.bn = base.n || r.bn || ''; made++;
+        } catch { }
+      }
+      console.log(`Recreaciones de estilos de color: ${made}/${tried}`);
+    } catch (e) { console.log('Recreaciones de estilos de color: ' + e.message); }
+    // vídeo de cada traje del pase (para ver sus estilos de verdad)
+    try {
+      const outs = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (/character/.test(r.ti) && !outs.includes(r)) outs.push(r);
+      let nv = 0;
+      for (const r of outs.slice(0, 40)) { try { const q = await fetch(`${API}/v2/cosmetics/br/${encodeURIComponent(r.id)}?language=es`); if (!q.ok) continue; const v = (await q.json()).data?.showcaseVideo; if (v) { r.vid = v; nv++; } } catch { } }
+      console.log(`Vídeos de trajes del pase: ${nv}/${outs.length}`);
+    } catch (e) { console.log('Vídeos del pase: ' + e.message); }
     if (passes.length) { await writeFile('data/passes.json', JSON.stringify({ date: new Date().toISOString(), passes })); console.log('Pases de temporada: ' + passes.map(x => `${x.n} (${x.s}, ${x.cats.length} págs.)`).join(', ')); }
   } catch (e) { console.log('Pases de temporada: ' + e.message); }
   const shop = await get('/v1/shop/item-shop?lang=es');

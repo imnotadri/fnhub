@@ -1371,8 +1371,9 @@ function bpTokenInfo(P, e) {
   const kinds = [...new Set(e.r.map(kindOf))].sort((a, b) => (ORD.indexOf(a) + 1 || 99) - (ORD.indexOf(b) + 1 || 99));
   // imágenes reales del estilo (sacadas de los estilos de cada objeto); la del traje primero
   const parts = [];
-  for (const x of [...e.r].sort((a, b) => /^vtid_character_/i.test(b.id) - /^vtid_character_/i.test(a.id))) if (x.ri && !parts.some(p => p.img === x.ri)) parts.push({ n: x.n, bn: x.bn || '', t: kindOf(x), img: x.ri });
-  return { m, base, kinds, parts, img: m.ri || parts[0]?.img || '' };
+  for (const x of [...e.r].sort((a, b) => /^vtid_character_/i.test(b.id) - /^vtid_character_/i.test(a.id))) { const u = x.ri || x.rc; if (u && !parts.some(p => p.img === u)) parts.push({ n: x.n, bn: x.bn || '', t: kindOf(x), img: u, rec: !x.ri }); }
+  const img = m.ri || m.rc || parts[0]?.img || '';
+  return { m, base, kinds, parts, img, rec: !!img && !m.ri && !parts.find(p => p.img === img && !p.rec) };
 }
 const bpMystery = e => e.r.length && e.r.every(x => x.n === '???');
 function passStats(P) {
@@ -1391,10 +1392,10 @@ function bpTile(P, ci, pi, ei) {
   if (!e.r.length) return '';
   if (bpMystery(e)) return `<div class="bpt mys${e.w === 2 ? ' w2' : ''}"><b>?</b><span>Se revelará más adelante</span>${e.c != null ? `<i class="bpc">${cur[0]} ${e.c}</i>` : ''}</div>`;
   const tk = bpTokenInfo(P, e);
-  if (tk && tk.img) return `<button class="bpt vtr t-${esc(tk.m.rar || 'epic')}${e.w === 2 ? ' w2' : ''}" ${at} aria-label="Estilo ${esc(tk.m.n)}" style="--sw:url('${esc(tk.m.img)}')">
+  if (tk && tk.img) return `<button class="bpt ${tk.rec ? 'vtc' : 'vtr'} t-${esc(tk.m.rar || 'epic')}${e.w === 2 ? ' w2' : ''}" ${at} aria-label="Estilo ${esc(tk.m.n)}" style="--sw:url('${esc(tk.m.img)}')">
 <img src="${esc(tk.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
 ${e.f ? '<i class="bpf">GRATIS</i>' : ''}${e.q ? '<i class="bpc bpq">MISIÓN</i>' : e.c != null ? `<i class="bpc">${e.c ? `${cur[0]} ${e.c}` : 'Incluido'}</i>` : ''}
-<span class="bpn"><b><i class="swd"></i>${esc(tk.m.n)}</b><small>Estilo${tk.base ? ' · ' + esc(tk.base.n) : tk.parts[0]?.bn ? ' · ' + esc(tk.parts[0].bn) : ''}</small></span></button>`;
+<span class="bpn"><b><i class="swd"></i>${esc(tk.m.n)}</b><small>${tk.rec ? 'Recreación' : 'Estilo'}${tk.base ? ' · ' + esc(tk.base.n) : tk.parts[0]?.bn ? ' · ' + esc(tk.parts[0].bn) : ''}</small></span></button>`;
   if (tk && tk.base) return `<button class="bpt vt${e.w === 2 ? ' w2' : ''}" ${at} aria-label="Estilo ${esc(tk.m.n)}" style="--sw:url('${esc(tk.m.img)}')">
 <img src="${esc(tk.base.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
 ${e.f ? '<i class="bpf">GRATIS</i>' : ''}${e.q ? '<i class="bpc bpq">MISIÓN</i>' : e.c != null ? `<i class="bpc">${e.c ? `${cur[0]} ${e.c}` : 'Incluido'}</i>` : ''}
@@ -1451,7 +1452,7 @@ function openPassItem(ci, pi, ei) {
   const tk = bpTokenInfo(P, e);
   if (tk && tk.parts.length) {
     const how = e.q ? (e.qn ? `Recompensa de misión: ${e.qn}.` : 'Recompensa de misión.') : e.f ? 'Gratis, sin comprar el pase.' : e.c === 0 ? 'Viene con la página.' : e.c != null ? `${e.c} ${e.c === 1 ? cur[1] : cur[2]}.` : '';
-    const slides = tk.parts.map(p => ({ n: `${p.t}${p.bn ? ' · ' + p.bn : ''}`, img: p.img }));
+    const slides = tk.parts.map(p => ({ n: `${p.t}${p.bn ? ' · ' + p.bn : ''}${p.rec ? ' (recreación)' : ''}`, img: p.img }));
     openSheet(`<div class="pg" style="--c1:#3b2a9a;--c3:#100c33">
 <div class="pgbar"><button class="back" data-close aria-label="Volver al pase">‹ <span>Pase</span></button><b class="pgbt">Estilo ${esc(tk.m.n)}</b></div>
 <div class="pgh"><div class="typeln"><span class="typ">Estilo</span></div><h1 class="pgt">${esc(tk.m.n)}</h1>${e.q ? '<div class="tgs static"><span class="tg y">Misión</span></div>' : e.f ? '<div class="tgs static"><span class="tg g">Gratis</span></div>' : ''}</div>
@@ -1459,7 +1460,8 @@ ${stageHTML('stb', slides, 'i', false)}
 <div class="pgbody">
 <p class="dtxt">Se aplica a: ${esc(tk.kinds.join(', ').toLowerCase())}${tk.base ? ` de ${esc(tk.base.n)}` : ''}.</p>
 ${how ? `<p class="fine">${esc(how)}</p>` : ''}
-${tk.parts.length < tk.kinds.length ? `<p class="fine">Epic no publica imagen de este estilo para ${tk.kinds.length - tk.parts.length === 1 ? 'uno de los objetos' : 'algunos objetos'}.</p>` : ''}
+${tk.parts.some(p => p.rec) ? '<p class="fine">Recreación: Epic no publica imágenes de los estilos de color (en el juego solo hay una muestra del color), así que la app tiñe la imagen real de cada objeto con el color exacto del estilo. Puede no coincidir al 100 % con el juego.</p>' : ''}
+${tk.parts.length < tk.kinds.length ? `<p class="fine">Sin imagen para ${tk.kinds.length - tk.parts.length === 1 ? 'uno de los objetos' : 'algunos objetos'} en este estilo.</p>` : ''}
 </div></div>`, 'page');
     S.stageCaps = { stb: slides.map(x => x.n) };
     bindStages();
