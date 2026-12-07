@@ -14,6 +14,7 @@ const nf = new Intl.NumberFormat('es-ES');
 const fDate = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric' });
 const fShort = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, day: 'numeric', month: 'short' });
 const fLong = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
+const fMonth = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, month: 'short', year: 'numeric' });
 const fTime = new Intl.DateTimeFormat('es-ES', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -166,6 +167,10 @@ function slim(raw, k) {
     imgL: k === 'track' ? raw.albumArt : (i.featured || i.icon || i.large || i.wide || i.smallIcon || i.small || ''),
     h
   };
+  const u = v => typeof v === 'string' ? v : v && (v.large || v.wide || v.small) || '';
+  if (raw.showcaseVideo) it.vid = raw.showcaseVideo;
+  if (u(i.lego)) it.lg = u(i.lego);
+  if (u(i.bean)) it.bn = u(i.bean);
   if (Array.isArray(raw.variants)) {
     it.v = raw.variants.map(v => ({ c: v.type || v.channel || 'Estilos', o: (v.options || []).filter(o => o.image).slice(0, 40).map(o => ({ n: o.name || '', i: o.image })) })).filter(v => v.o.length);
     if (!it.v.length) delete it.v;
@@ -204,6 +209,10 @@ function normShop(raw) {
     if (isB) { const sp = items.map(x => x.th).find(isCollab); if (sp) th = sp; }
     const rd = e.newDisplayAsset?.renderImages;
     const img = (rd && rd[0] && rd[0].image) || (isB && e.bundle.image) || m.imgL || m.img;
+    const gal = [];
+    for (const r of rd || []) if (r.image) gal.push(['Tienda', r.image]);
+    for (const mi of e.newDisplayAsset?.materialInstances || []) { const oi = mi.images?.OfferImage; if (oi) gal.push(['Tienda', oi]); }
+    if (isB && e.bundle.image) gal.push(['Lote', e.bundle.image]);
     // historial del artículo principal
     let hk = false, isNew = false, away = null, last = '', first = '', times = 0, cont = false;
     const hist = items.map(x => x.h).find(h => h && h.length);
@@ -226,7 +235,7 @@ function normShop(raw) {
       p: e.finalPrice ?? 0, reg: e.regularPrice ?? 0, out, inDay,
       sec: e.layout?.name || 'Más artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, sp: e.sortPriority || 0,
       colors: e.colors || null, banner: e.banner?.value || '',
-      hk, isNew, away, last, first, times, cont, ord: offers.length
+      hk, isNew, away, last, first, times, cont, ord: offers.length, gal
     };
     o.q = norm([o.name, o.tl, o.rl, o.sec, THEMES[th], ...items.map(x => x.n + ' ' + x.set)].join(' '));
     offers.push(o);
@@ -268,7 +277,7 @@ function cardHTML(o, small) {
 <div class="fx"></div><div class="fx2"></div>
 <img class="art" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
 <div class="shine"></div>
-<div class="badges">${badges(o)}</div>
+<div class="badges">${badges(o)}${o.m.vid && !o.isB ? '<span class="bd play">▶ Vídeo</span>' : ''}</div>
 <button class="fav${st2.f ? ' on' : ''}" data-fav="${esc(o.id)}" aria-label="Favorito"><svg><use href="#i-heart"/></svg></button>
 ${st2.o ? '<span class="own">LO TENGO</span>' : st2.w ? '<span class="wish">LO QUIERO</span>' : ''}
 <div class="meta"><span class="kind">${esc(o.tl)}${o.rl ? ' · ' + esc(o.rl) : ''}</span><h3>${esc(o.name)}</h3>${price(o.p, o.reg)}${!small && outTxt ? `<span class="out${leaveLabel(o.out) ? ' soon' : ''}">${outTxt}</span>` : ''}</div>
@@ -284,10 +293,24 @@ function itemCard(it, extraBadge = '') {
 <div class="badges">${inShop ? '<span class="bd shop">En tienda</span>' : ''}${extraBadge}</div>
 <button class="fav${st.f ? ' on' : ''}" data-fav="${esc(it.id)}" aria-label="Favorito"><svg><use href="#i-heart"/></svg></button>
 ${st.o ? '<span class="own">LO TENGO</span>' : st.w ? '<span class="wish">LO QUIERO</span>' : ''}
-<div class="meta"><span class="kind">${esc(it.tl || catLabel(it.c))}${(it.s || it.rl) ? ' · ' + esc(it.s || it.rl) : ''}</span><h3>${esc(it.n)}</h3></div>
+<div class="meta"><span class="kind">${esc(it.tl || catLabel(it.c))}${(it.s || it.rl) ? ' · ' + esc(it.s || it.rl) : ''}</span><h3>${esc(it.n)}</h3>${lastSeenLine(it, inShop)}</div>
 </article>`;
 }
 
+function lastSeen(it) {
+  if (!it.h) return null;
+  const ref = S.shopDay || utcDay(Date.now());
+  const prior = it.h.filter(d => d < ref);
+  return prior.length ? prior[prior.length - 1] : '';
+}
+function lastSeenLine(it, inShop) {
+  if (inShop) return '';
+  const l = lastSeen(it);
+  if (l === null) return '';
+  if (!l) return '<span class="out">Nunca en tienda</span>';
+  const d = diffDays(l, S.shopDay || utcDay(Date.now()));
+  return `<span class="out" title="Última vez en tienda: ${esc(fmtDay(l))}">↺ ${d <= 1 ? 'Ayer' : d < 60 ? `Hace ${d} días` : esc(fMonth.format(new Date(l + 'T12:00:00Z')))}</span>`;
+}
 function nextRotation(t) { const d = new Date(t); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)); }
 
 async function loadShop() {
@@ -379,11 +402,12 @@ function renderShop() {
   const all = S.offers;
   const nNew = all.filter(o => o.isNew).length, nBack = all.filter(o => o.hk && !o.cont && !o.isNew).length, nLeave = all.filter(o => leaveLabel(o.out) === 'Último día').length;
   const tg = S.filt.tg;
+  const gone = goneToday();
   $('#shopStats').innerHTML = [
-    ['', all.length, 'artículos hoy', 'var(--blue)'], ['new', nNew, 'nuevos', 'var(--yellow)'],
-    ['back', nBack, 'regresan', 'var(--cyan)'], ['leave', nLeave, 'último día', 'var(--red)']
-  ].map(([k, n, l, c]) => `<button class="stat${k && tg.has(k) ? ' on' : ''}" ${k ? `data-st="${k}"` : 'data-st="all"'} style="--k:${c}"><b>${nf.format(n)}</b><span>${l}</span></button>`).join('');
-  renderCompare();
+    ['all', all.length, 'artículos', 'var(--blue)'], ['new', nNew, 'nuevos', 'var(--yellow)'],
+    ['back', nBack, 'regresan', 'var(--cyan)'], ['leave', nLeave, 'último día', 'var(--red)'],
+    ...(gone ? [['gone', gone.length, 'se fueron', 'var(--mute)']] : [])
+  ].map(([k, n, l, c]) => `<button class="stat${tg.has(k) ? ' on' : ''}" data-st="${k}" style="--k:${c}"><b>${nf.format(n)}</b><span>${l}</span></button>`).join('');
   const l = filteredOffers();
   $('#count').innerHTML = `<b>${nf.format(l.length)}</b> de ${nf.format(all.length)} artículos${S.filt.wish ? ' · solo tu lista de deseos' : ''}`;
   if (!l.length) { $('#shop').innerHTML = '<div class="empty"><b>Sin resultados</b>Prueba con otra búsqueda o quita filtros.</div>'; return; }
@@ -401,27 +425,19 @@ function renderShop() {
   observeCards($('#shop'));
 }
 
-function renderCompare() {
-  const snaps = LS.get('snaps', {});
+function goneToday() {
   const y = new Date(dayMs(S.shopDay) - 864e5).toISOString().slice(0, 10);
-  const prev = snaps[y] || S.histYesterday;
-  const stay = S.offers.filter(o => o.cont).length;
-  const fresh = S.offers.length - stay;
-  let html = `<b>Respecto a ayer:</b> ${plural(fresh, 'artículo ha entrado', 'artículos han entrado')} hoy · ${plural(stay, 'sigue', 'siguen')} de ayer`;
-  if (prev) {
-    const ids = new Set(S.offers.map(o => o.id));
-    const gone = prev.filter(x => !ids.has(x.id));
-    S.gone = gone;
-    html += ` · ${plural(gone.length, 'se ha ido', 'se han ido')} ${gone.length ? '<button data-gone>Ver</button>' : ''}`;
-  }
-  $('#compare').innerHTML = `<div class="compare">${html}</div>`;
+  const prev = LS.get('snaps', {})[y] || S.histYesterday;
+  if (!prev) return null;
+  const ids = new Set(S.offers.map(o => o.id));
+  return (S.gone = prev.filter(x => !ids.has(x.id)));
 }
 
 async function loadYesterdayFromHistory() {
   if (!S.shopDay) return;
   const y = new Date(dayMs(S.shopDay) - 864e5).toISOString().slice(0, 10);
   if (LS.get('snaps', {})[y]) return;
-  try { const j = await getJSON(`data/history/${y}.json`, { tries: 1 }); S.histYesterday = j.offers; renderCompare(); } catch { }
+  try { const j = await getJSON(`data/history/${y}.json`, { tries: 1 }); S.histYesterday = j.offers; renderShop(); } catch { }
 }
 
 /* animaciones solo en tarjetas visibles */
@@ -441,6 +457,10 @@ function openSheet(html, cls = '') {
   box.addEventListener('touchstart', e => { y0 = box.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
   box.addEventListener('touchmove', e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0; if (dy > 0) box.style.transform = `translateY(${dy}px)`; }, { passive: true });
   box.addEventListener('touchend', e => { if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; box.style.transform = ''; if (dy > 120) closeSheet(); y0 = null; });
+}
+function openLightbox(src) {
+  $('.lb')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `<div class="lb" role="dialog" aria-label="Imagen ampliada"><button class="icon-btn" data-lbclose aria-label="Cerrar"><svg><use href="#i-close"/></svg></button><div class="lbs"><img src="${esc(src)}" alt=""></div></div>`);
 }
 function closeSheet() { $('#layer').innerHTML = ''; document.body.style.overflow = ''; }
 const grab = '<div class="grab"><span></span><button class="icon-btn" data-close aria-label="Cerrar"><svg><use href="#i-close"/></svg></button></div>';
@@ -465,13 +485,11 @@ function openOffer(o) {
   if (o.reg > o.p) rows.push(['Descuento', `${nf.format(o.reg - o.p)} paVos (${Math.round((1 - o.p / o.reg) * 100)}%)`]);
   if (o.out && o.out.getFullYear() < 9000) rows.push(['Sale de la tienda', esc(fmtDT(o.out))]);
   if (o.hk) {
-    rows.push(['Estado', o.isNew ? 'Primera vez en la tienda' : o.cont ? 'Ya estaba ayer' : `Regresa tras ${plural(o.away, 'día', 'días')}`]);
     if (o.first) rows.push(['Primera aparición', esc(fmtDay(o.first))]);
-    if (o.last) rows.push(['Aparición anterior', esc(fmtDay(o.last))]);
     rows.push(['Veces en la tienda', nf.format(o.times)]);
   }
   if (o.m.set) rows.push(['Colección', esc(o.m.set)]);
-  if (o.m.intro) rows.push(['Introducido', esc(o.m.intro)]);
+  if (o.m.intro) rows.push(['Introducido', esc(o.m.intro.replace(/^introducido en:\s*/i, ''))]);
   const c1 = hex(o.colors?.color1), c3 = hex(o.colors?.color3);
   const st = RARITY_THEME[o.th] && c1 ? ` style="--a:${c1};--b:${c3 || '#0b0b1a'}"` : '';
   openSheet(`${grab}
@@ -479,15 +497,35 @@ function openOffer(o) {
 <div class="pad">
 <div class="badges" style="position:static;margin-bottom:8px">${badges(o)}${isCollab(o.th) ? `<span class="bd">${esc(THEMES[o.th])}</span>` : ''}</div>
 <h2 class="dtitle">${esc(o.name)}</h2><p class="dsub">${esc(o.tl)}${o.rl ? ' · ' + esc(o.rl) : ''}</p>
+${o.hk ? `<p class="seen">${o.isNew ? '<b>Primera vez en la tienda</b>' : o.cont ? 'Ya estaba ayer en la tienda' : `Última vez en tienda: <b>${esc(fmtDay(o.last))}</b> · hace ${plural(o.away, 'día', 'días')}`}</p>` : ''}
 ${!o.isB && o.m.d ? `<p class="desc">${esc(o.m.d)}</p>` : ''}
 ${actionsHTML(o.id)}
 <button class="wide" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? 'Quitar de la calculadora' : 'Añadir a la calculadora'}</button>
+${mediaHTML(o.isB ? null : o.m, galleryList(o.isB ? null : o.m, o.gal))}
 <div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
 ${o.items.length > 1 ? `<div class="h3">Incluye ${o.items.length} objetos</div><div class="mini">${o.items.map(it => itemCard(it)).join('')}</div>` : ''}
 ${o.hk ? `<div class="h3">Historial en la tienda</div>${histHTML(o.items.find(x => x.h && x.h.length)?.h)}` : ''}
 ${o.m.v && !o.isB ? stylesHTML(o.m.v) : ''}
 </div>`);
   S.sheetItems = new Map(o.items.map(x => [x.id, x]));
+}
+function galleryList(it, extra = []) {
+  const seen = new Set(), out = [];
+  const add = (l, u) => { if (u && !seen.has(u)) { seen.add(u); out.push([l, u]); } };
+  for (const [l, u] of extra) add(l, u);
+  if (it) {
+    const big = it.imgL && it.imgL !== it.img;
+    add(it.t === 'outfit' ? 'Cuerpo entero' : 'Imagen', it.imgL);
+    if (big) add(it.t === 'outfit' ? 'Primer plano' : 'Icono', it.img);
+    add('Versión LEGO', it.lg); add('Versión Fall Guys', it.bn);
+  }
+  return out;
+}
+function mediaHTML(it, gal) {
+  let h = '';
+  if (gal.length > 1) h += `<div class="h3">Imágenes</div><div class="gal">${gal.map(([l, u], i) => `<button class="gi${i ? '' : ' on'}" data-gal="${esc(u)}"><img src="${esc(u)}" alt="" loading="lazy"><span>${esc(l)}</span></button>`).join('')}</div>`;
+  if (it && it.vid) h += `<div class="h3">Vídeo oficial</div><button class="vid" data-vid="${esc(it.vid)}" aria-label="Reproducir vídeo"><img src="https://i.ytimg.com/vi/${encodeURIComponent(it.vid)}/hqdefault.jpg" alt="" loading="lazy"><span class="pl">▶</span></button>`;
+  return h;
 }
 function stylesHTML(v) {
   return `<div class="h3">Estilos y variantes</div>${v.map(g => `<p class="note">${esc(g.c)}</p><div class="styles">${g.o.map(x => `<figure><img src="${esc(x.i)}" alt="" loading="lazy">${esc(x.n)}</figure>`).join('')}</div>`).join('')}`;
@@ -502,7 +540,7 @@ function openItem(it) {
   const rows = [['Tipo', esc(it.tl || catLabel(it.c))]];
   if (it.s || it.rl) rows.push(['Rareza o serie', esc(it.s || it.rl)]);
   if (it.set) rows.push(['Colección', esc(it.set)]);
-  if (it.intro) rows.push(['Introducido', esc(it.intro)]);
+  if (it.intro) rows.push(['Introducido', esc(it.intro.replace(/^introducido en:\s*/i, ''))]);
   if (it.added) rows.push(['Añadido a los archivos', esc(fmtDay(it.added))]);
   rows.push(['En la tienda ahora', inShop ? `Sí · ${price(inShop.p, inShop.reg)}` : 'No']);
   if (h.length) {
@@ -517,9 +555,11 @@ function openItem(it) {
 <div class="pad">
 <div class="badges" style="position:static;margin-bottom:8px">${inShop ? '<span class="bd shop">En la tienda hoy</span>' : ''}${isCollab(it.th) ? `<span class="bd">${esc(THEMES[it.th])}</span>` : ''}</div>
 <h2 class="dtitle">${esc(it.n)}</h2><p class="dsub">${esc(it.tl || catLabel(it.c))}${(it.s || it.rl) ? ' · ' + esc(it.s || it.rl) : ''}</p>
+${!inShop && h.length ? `<p class="seen">${prior.length ? `Última vez en tienda: <b>${esc(fmtDay(prior[prior.length - 1]))}</b> · hace ${plural(diffDays(prior[prior.length - 1], S.shopDay || today), 'día', 'días')}` : 'Nunca ha estado en la tienda'}</p>` : ''}
 ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
 ${actionsHTML(it.id)}
 ${inShop ? `<button class="wide ghost" data-goto="${esc(inShop.key)}">Ver en la tienda</button>` : ''}
+${mediaHTML(it, galleryList(it))}
 <div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
 <div class="h3">Historial en la tienda</div>${histHTML(h)}
 ${it.v ? stylesHTML(it.v) : ''}
@@ -613,7 +653,6 @@ function renderFavs() {
     head = `<div class="panel"><div class="total"><div><p style="margin:0">Coste total estimado</p><div class="big">${vb}${nf.format(tot)}</div></div>
 <div style="text-align:right"><p style="margin:0">${plural(ids.length, 'artículo', 'artículos')}${unk ? ` · ${unk} sin precio conocido` : ''}</p>
 ${inShop ? `<p style="margin:4px 0 0;color:var(--green);font-weight:700">${inShop} en la tienda hoy · ${nf.format(shopCost)} paVos</p>` : ''}</div></div>
-<p class="note">El precio sale de la tienda de hoy o del último precio visto por la app. Los artículos que nunca han aparecido en la tienda mientras usas la app no tienen precio conocido.</p>
 <button class="wide ghost" data-goto-view="calculadora" style="margin-top:10px">Abrir la calculadora</button></div>`;
   }
   if (!ids.length) {
@@ -699,6 +738,39 @@ function renderCatalog(reset) {
 const catIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) renderCatalog(false); }, { rootMargin: '900px' }) : null;
 
 /* ================= drops ================= */
+const fmtLeft = ms => { const m = Math.max(0, Math.floor(ms / 6e4)), d = Math.floor(m / 1440), h = Math.floor(m / 60) % 24, mi = m % 60; return d ? `${d} d ${h} h` : h ? `${h} h ${mi} min` : `${mi} min`; };
+async function loadDrops() {
+  if (S.drops && Date.now() - S.dropsAt < 15 * 60e3) return;
+  try { const j = await getJSON('data/drops.json?t=' + Date.now(), { tries: 2 }); S.drops = j.items || []; S.dropsUpd = j.updated; LS.set('drops', j); }
+  catch { const c = LS.get('drops', null); S.drops = c?.items || []; S.dropsUpd = c?.updated; }
+  S.dropsAt = Date.now();
+  for (const d of S.drops) if (d.search && !d.img) {
+    getJSON(`${API}/v2/cosmetics/br/search?name=${encodeURIComponent(d.search)}&searchLanguage=en&language=es`, { tries: 1, timeout: 10000 })
+      .then(j => { const x = j.data; if (x) { d.img = x.images?.featured || x.images?.icon; d.item = slim(x, 'br'); if (S.view === 'drops') renderDrops(); dropBanner(); } }).catch(() => { });
+  }
+  dropBanner();
+}
+const dropState = d => { const now = Date.now(), a = Date.parse(d.start), b = Date.parse(d.end); return b <= now ? 'end' : a > now ? 'soon' : 'live'; };
+const DTYPE = { twitch: 'Twitch Drop', event: 'Recompensa de evento', code: 'Código oficial', free: 'Gratis', quest: 'Misiones' };
+function dropCard(d) {
+  const st = dropState(d);
+  return `<article class="drop${st === 'live' ? ' live' : ''}">
+<div class="dimg t-${d.item?.th || 'epic'}">${d.img ? `<img src="${esc(d.img)}" alt="" loading="lazy">` : '<svg><use href="#i-gift"/></svg>'}</div>
+<div class="dtx"><div class="badges" style="position:static;margin-bottom:6px"><span class="bd ${st === 'live' ? 'shop' : 'ok'}">${st === 'live' ? '● Activo' : 'Próximamente'}</span><span class="bd">${esc(DTYPE[d.type] || 'Recompensa')}</span></div>
+<h3>${esc(d.title)}</h3><p class="dsub" style="margin:2px 0 8px">${esc(d.reward || '')}</p>
+<div class="cdw"><span>${st === 'live' ? 'Termina en' : 'Empieza en'}</span><b data-end="${esc(st === 'live' ? d.end : d.start)}">${fmtLeft(Date.parse(st === 'live' ? d.end : d.start) - Date.now())}</b></div>
+<p class="note">${st === 'live' ? 'Hasta el' : 'Desde el'} ${esc(fmtDT(new Date(st === 'live' ? d.end : d.start)))} (hora de España)${st !== 'live' ? ` · hasta el ${esc(fmtDT(new Date(d.end)))}` : ''}</p>
+${d.req ? `<p style="margin:10px 0 0"><b>Requisito:</b> ${esc(d.req)}</p>` : ''}
+${d.steps ? `<ol class="steps">${d.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
+${d.code ? `<p><b>Código:</b> <code>${esc(d.code)}</code></p>` : ''}
+<div class="dl">${(d.links || []).map(([l, u]) => `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join('')}</div>
+${d.note ? `<p class="note">${esc(d.note)}${d.source ? ` <a href="${esc(d.source)}" target="_blank" rel="noopener">Fuente</a>` : ''}</p>` : ''}</div></article>`;
+}
+function dropBanner() {
+  const live = (S.drops || []).filter(d => dropState(d) === 'live');
+  const el = $('#dropBanner'); if (!el) return;
+  el.innerHTML = live.length ? `<a class="banner drop-b" href="#drops"><svg width="28" height="28" style="color:var(--yellow);flex:none"><use href="#i-gift"/></svg><div><b>${live.length === 1 ? `Gratis: ${esc(live[0].title)}` : `${live.length} recompensas gratis activas`}</b><span>Termina en <b data-end="${esc(live[0].end)}" style="display:inline">${fmtLeft(Date.parse(live[0].end) - Date.now())}</b> · toca para ver cómo conseguirlo</span></div></a>` : '';
+}
 const REWARD_RE = /gratis|gratuit|recompensa|drop|reclama|desbloquea|regalo|codigo|mision|evento|torneo|consigue/;
 function renderDrops() {
   const free = S.offers.filter(o => o.p === 0);
@@ -709,11 +781,14 @@ function renderDrops() {
     ['i-link', 'Vincular Twitch con Epic', 'Necesario para que los drops lleguen a tu cuenta de Fortnite', 'https://www.epicgames.com/account/connections'],
     ['i-key', 'Canjear un código', 'Página oficial de Fortnite para códigos promocionales y tarjetas', 'https://www.fortnite.com/redeem']
   ];
+  const ds = (S.drops || []).filter(d => dropState(d) !== 'end').sort((a, b) => (dropState(a) === 'live' ? 0 : 1) - (dropState(b) === 'live' ? 0 : 1) || Date.parse(a.end) - Date.parse(b.end));
   $('#drops').innerHTML = `
+<div class="panel"><h2>Drops y recompensas</h2>${S.drops == null ? '<p>Cargando…</p>' : ds.length ? `<div class="drops">${ds.map(dropCard).join('')}</div>` : '<p>Ahora mismo no hay ningún Twitch Drop, código ni recompensa gratuita confirmada en vigor.</p>'}
+${S.dropsUpd ? `<p class="note">Lista revisada el ${esc(fmtDT(new Date(S.dropsUpd)))}. Las promociones caducadas desaparecen solas.</p>` : ''}</div>
 <div class="panel"><h2>Gratis en la tienda hoy</h2>${free.length ? `<p>${plural(free.length, 'artículo gratuito', 'artículos gratuitos')} ahora mismo. Se reclaman desde la tienda del juego.</p><div class="grid" style="margin-top:12px">${free.map(o => cardHTML(o)).join('')}</div>` : '<p>Hoy no hay ningún artículo gratuito en la tienda. Esta sección se actualiza sola en cada rotación.</p>'}</div>
 <div class="panel"><h2>Recompensas en noticias oficiales</h2>${newsHits.length ? `<div class="news" style="margin-top:12px">${newsHits.map(newsCard).join('')}</div>` : '<p>Las noticias oficiales del juego no anuncian ahora mismo recompensas, misiones especiales ni eventos con premio.</p>'}</div>
-<div class="panel"><h2>Reclamar y vincular</h2><p>Enlaces directos a las páginas oficiales.</p><div class="links" style="margin-top:12px">${links.map(([i, t, d, u]) => `<a class="lk" href="${u}" target="_blank" rel="noopener"><span class="ic"><svg><use href="#${i}"/></svg></span><span><b>${t}</b><span>${d}</span></span></a>`).join('')}</div>
-<p class="note">Twitch y Epic no ofrecen una fuente pública de datos para listar drops y códigos de forma automática, así que la app no muestra listados que no pueda comprobar. Las campañas activas y sus cuentas atrás se consultan en el primer enlace.</p></div>`;
+<div class="panel"><h2>Reclamar y vincular</h2><div class="links" style="margin-top:12px">${links.map(([i, t, d, u]) => `<a class="lk" href="${u}" target="_blank" rel="noopener"><span class="ic"><svg><use href="#${i}"/></svg></span><span><b>${t}</b><span>${d}</span></span></a>`).join('')}</div>
+</div>`;
   observeCards($('#drops'));
 }
 
@@ -773,7 +848,7 @@ async function renderNews() {
 ${Object.keys(cols).length ? `<p style="margin-top:10px"><b style="color:#fff">Posibles colaboraciones:</b> ${Object.entries(cols).map(([k, n]) => `${esc(THEMES[k])} (${n})`).join(' · ')}</p>` : ''}
 ${Object.keys(sets).length ? `<div class="tl" style="margin-top:10px">${Object.entries(sets).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([s, n]) => `<span>${esc(s)} · ${n}</span>`).join('')}</div>` : ''}</div>
 ${L.list.length ? `<div class="grid sm">${L.list.map(x => itemCard(x, '<span class="bd leak">FILTRADO</span>')).join('')}</div>` : '<div class="empty"><b>Nada pendiente</b>Todo lo añadido en la última actualización ya ha salido en la tienda.</div>'}
-<p class="note">Rumores: la app no muestra rumores porque no existe una fuente que permita comprobarlos.</p>`;
+`;
     S.sheetItems = new Map(L.list.map(x => [x.id, x]));
     S.leakMap = S.sheetItems;
     observeCards(box);
@@ -904,7 +979,7 @@ function route() {
   if (i >= 0) { const a = $$('#nav a')[i]; pill.style.width = a.offsetWidth + 'px'; pill.style.transform = `translateX(${a.offsetLeft - 6}px)`; }
   window.scrollTo(0, 0);
   if (v === 'catalogo') loadCatalog();
-  if (v === 'drops') { renderDrops(); if (!S.news) loadNews().then(() => S.view === 'drops' && renderDrops()); }
+  if (v === 'drops') { renderDrops(); loadDrops().then(() => S.view === 'drops' && renderDrops()); if (!S.news) loadNews().then(() => S.view === 'drops' && renderDrops()); }
   if (v === 'favoritos') renderFavs();
   if (v === 'noticias') renderNews();
   if (v === 'calculadora') renderCalc();
@@ -938,6 +1013,12 @@ document.addEventListener('click', async e => {
   const t = e.target;
   const fav = t.closest('[data-fav]');
   if (fav) { e.stopPropagation(); const on = toggleFlag(fav.dataset.fav, 'f'); fav.classList.toggle('on', on); fav.classList.remove('pop'); void fav.offsetWidth; fav.classList.add('pop'); return; }
+  const gi = t.closest('[data-gal]');
+  if (gi) { const hero = $('.sheet .hero .art'); $$('.sheet .gi').forEach(x => x.classList.toggle('on', x === gi)); if (hero) hero.src = gi.dataset.gal; openLightbox(gi.dataset.gal); return; }
+  if (t.closest('.sheet .hero')) { const a = $('.sheet .hero .art'); if (a) openLightbox(a.src); return; }
+  const vd = t.closest('[data-vid]');
+  if (vd) { vd.outerHTML = `<div class="vidf"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(vd.dataset.vid)}?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Vídeo del cosmético" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; return; }
+  if (t.closest('.lb')) { const lb = t.closest('.lb'); if (t.closest('[data-lbclose]')) lb.remove(); else lb.classList.toggle('zoom'); return; }
   const fl = t.closest('[data-flag]'); if (fl) { toggleFlag(fl.dataset.id, fl.dataset.flag); return; }
   const cat = t.closest('[data-cat]'); if (cat) { S.filt.cat = cat.dataset.cat; $$('#cats .chip').forEach(c => c.classList.toggle('on', c === cat)); renderShop(); return; }
   const ccat = t.closest('[data-ccat]'); if (ccat) { S.cfilt.cat = ccat.dataset.ccat; $$('#ccats .chip').forEach(c => c.classList.toggle('on', c === ccat)); renderCatalog(true); return; }
@@ -950,7 +1031,9 @@ document.addEventListener('click', async e => {
   }
   const st = t.closest('[data-st]');
   if (st) {
-    const k = st.dataset.st; if (k === 'all') { S.filt.tg.clear(); S.filt.wish = false; } else { S.filt.tg.has(k) ? S.filt.tg.delete(k) : S.filt.tg.add(k); }
+    const k = st.dataset.st;
+    if (k === 'gone') { const g = S.gone || []; openSheet(`${grab}<div class="pad"><h2 class="dtitle">Se fueron hoy</h2><p class="dsub">${plural(g.length, 'artículo estaba', 'artículos estaban')} ayer y hoy ya no</p><div class="grid sm" style="margin-top:14px">${g.map(x => itemCard(findItem(x.id) || { id: x.id, n: x.n, img: x.i, imgL: x.i, tl: x.tl || '', th: x.th || 'common', c: '' })).join('')}</div></div>`); return; }
+    if (k === 'all') { S.filt.tg.clear(); S.filt.wish = false; } else { S.filt.tg.has(k) ? S.filt.tg.delete(k) : S.filt.tg.add(k); }
     $$('[data-t]').forEach(x => x.classList.toggle('on', S.filt.tg.has(x.dataset.t))); renderShop();
     $('.tools').scrollIntoView({ behavior: 'smooth' }); return;
   }
@@ -981,7 +1064,7 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeSheet();
+  if (e.key === 'Escape') { if ($('.lb')) $('.lb').remove(); else closeSheet(); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card[role=button], .row[role=button]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('input', e => {
@@ -992,6 +1075,7 @@ document.addEventListener('input', e => {
 /* ================= reloj y actualización automática ================= */
 function tick() {
   const now = Date.now(), nx = nextRotation(now), s = Math.max(0, Math.floor((nx - now) / 1000));
+  for (const el of document.querySelectorAll('[data-end]')) { const ms = Date.parse(el.dataset.end) - now; if (ms <= 0 && !el.dataset.done) { el.dataset.done = 1; loadDrops().then(() => { dropBanner(); if (S.view === 'drops') renderDrops(); }); } el.textContent = fmtLeft(ms); }
   $('#cd').textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(v => String(v).padStart(2, '0')).join(':');
 }
 setInterval(tick, 1000); tick();
@@ -1039,6 +1123,7 @@ addEventListener('online', () => { lastCheck = 0; maybeRefresh(); });
   lastCheck = Date.now();
   await loadShop();
   loadYesterdayFromHistory();
+  loadDrops();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 })();
 })();

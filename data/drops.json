@@ -1,0 +1,27 @@
+{
+  "updated": "2026-12-07T00:20:00Z",
+  "items": [
+    {
+      "id": "solid-gold-jonesy-2026-12",
+      "type": "twitch",
+      "title": "Jonesy de oro macizo",
+      "reward": "Traje gratuito",
+      "search": "Solid Gold Jonesy",
+      "start": "2026-12-05T14:00:00Z",
+      "end": "2026-12-07T14:00:00Z",
+      "req": "Ver 2 horas acumuladas de cualquier directo de Fortnite en Twitch con «Drops activados».",
+      "steps": [
+        "Vincula tu cuenta de Twitch con tu cuenta de Epic Games.",
+        "Mira un directo de Fortnite en Twitch que tenga «Drops activados» hasta completar 2 horas.",
+        "Reclama el traje en tu inventario de Drops de Twitch y abre Fortnite."
+      ],
+      "links": [
+        ["Directos de Fortnite", "https://www.twitch.tv/directory/category/fortnite"],
+        ["Reclamar en Twitch", "https://www.twitch.tv/drops/inventory"],
+        ["Vincular cuentas", "https://www.epicgames.com/account/connections"]
+      ],
+      "note": "Las 2 horas son lo que indican webs especializadas; el plazo lo anunció Epic con el evento Fuera de tiempo.",
+      "source": "https://esports.gg/guides/fortnite/gold-jonesy-fortnite-skin/"
+    }
+  ]
+}

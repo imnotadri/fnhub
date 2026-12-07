@@ -36,6 +36,8 @@ function slim(raw, k) {
     imgL: k === 'track' ? raw.albumArt : (i.featured || i.icon || i.large || i.wide || i.smallIcon || i.small || ''),
     h
   };
+  const u = v => typeof v === 'string' ? v : v && (v.large || v.wide || v.small) || '';
+  o.vid = raw.showcaseVideo || ''; o.lg = u(i.lego); o.bn = u(i.bean);
   for (const key of Object.keys(o)) if (o[key] === '' || o[key] == null) delete o[key];
   return o;
 }
