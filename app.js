@@ -293,14 +293,15 @@ function vIcon() { return '<i class="vbw">V</i>'; }
 function tileHTML(o) {
   const c1 = hex(o.colors?.color1) || '#4a4f6e', c2 = hex(o.colors?.color2) || c1, c3 = hex(o.colors?.color3) || '#1d1f33', tb = hex(o.colors?.textBackgroundColor) || c3;
   const disc = o.reg > o.p && o.p > 0 ? o.reg - o.p : 0;
+  const bDisc = /descuento|off\b|rebaj/i.test(o.banner || '');
   const tags = [];
-  if (o.banner) tags.push(`<span class="tg y">${esc(o.banner)}</span>`);
+  if (o.banner && !bDisc) tags.push(`<span class="tg y">${esc(o.banner)}</span>`);
   if (leaveLabel(o.out) === 'Último día') tags.push('<span class="tg g">Termina hoy</span>');
   const sub = o.m.k === 'track' && !o.isB ? o.m.art : '';
-  return `<article class="tile w${Math.min(o.tw || 1, 4)}" data-o="${esc(o.key)}" style="--c1:${c1};--c2:${c2};--c3:${c3};--tb:${tb}" tabindex="0" role="button" aria-label="${esc(o.name)}">
+  return `<article class="tile w${Math.min(o.tw || 1, 4)}${!o.isB && o.tw > 1 ? ' solo' : ''}" data-o="${esc(o.key)}" style="--c1:${c1};--c2:${c2};--c3:${c3};--tb:${tb}" tabindex="0" role="button" aria-label="${esc(o.name)}">
 ${o.frames && o.frames.length > 1 ? `<img class="ti fr" src="${esc(o.frames[0])}" alt="" loading="lazy" decoding="async">` : `<img class="ti" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">`}
 ${tags.length ? `<div class="tgs">${tags.join('')}</div>` : ''}
-<div class="tm">${o.isB && disc ? `<span class="dpill">${nf.format(disc)} pavos de descuento</span>` : ''}${sub ? `<span class="tsub">${esc(sub)}</span>` : ''}<span class="tn">${esc(o.name)}</span>
+<div class="tm">${bDisc ? `<span class="dpill">${esc(o.banner)}</span>` : o.isB && disc ? `<span class="dpill">${nf.format(disc)} pavos de descuento</span>` : ''}${sub ? `<span class="tsub">${esc(sub)}</span>` : ''}<span class="tn">${esc(o.name)}</span>
 <span class="tpr">${o.p ? `${vIcon()}${nf.format(o.p)}${o.reg > o.p ? `<s>${nf.format(o.reg)}</s>` : ''}` : 'Gratis'}</span></div>
 <button class="tplus${col[o.id]?.w ? ' on' : ''}" data-wishq="${esc(o.id)}" aria-label="Añadir a mi lista de deseos"></button>
 </article>`;
@@ -659,7 +660,8 @@ function openOffer(o) {
   const parent = !o.isB ? S.offers.find(b => b.isB && b.items.some(x => x.id === o.m.id)) : null;
   const c1 = hex(o.colors?.color1) || '#3b4a9a', c3 = hex(o.colors?.color3) || '#11143a';
   const sec = S.offers.find(x => x.sec === o.sec && x.bg);
-  const tags = [o.banner && `<span class="tg y">${esc(o.banner)}</span>`, leaveLabel(o.out) === 'Último día' && '<span class="tg g">Termina hoy</span>', o.isB && o.reg > o.p && `<span class="dpill">${nf.format(o.reg - o.p)} pavos de descuento</span>`].filter(Boolean).join('');
+  const bDisc = /descuento|off\b|rebaj/i.test(o.banner || '');
+  const tags = [o.banner && !bDisc && `<span class="tg y">${esc(o.banner)}</span>`, leaveLabel(o.out) === 'Último día' && '<span class="tg g">Termina hoy</span>', bDisc ? `<span class="dpill">${esc(o.banner)}</span>` : o.isB && o.reg > o.p && `<span class="dpill">${nf.format(o.reg - o.p)} pavos de descuento</span>`].filter(Boolean).join('');
   const typeLn = o.isB ? '' : `${o.m.s ? `<span class="ser">${esc(o.m.s)}</span>` : ''}<span class="typ">${esc(o.m.k === 'track' ? 'Pista de improvisación' : (o.m.tl || catLabel(o.m.c)))}</span>`;
   const desc = !o.isB ? [o.m.d, o.m.intro && o.m.intro.replace(/^introducido en:\s*/i, 'Se introduce en '), o.m.set && `Parte del set ${o.m.set}.`].filter(Boolean) : [];
   const outTxt = o.out && o.out.getFullYear() < 9000 ? `Puedes comprar este objeto hasta el ${fmtDT(o.out)} (hora de España).` : '';

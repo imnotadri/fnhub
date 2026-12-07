@@ -624,3 +624,4 @@ body.has-secbg #sky{display:none}
 .pkclub p{margin:6px 0 0;font-size:13px;color:#e8e9ff}
 
 body{background:transparent}
+.tile.solo .ti{object-fit:contain;object-position:center bottom;padding-top:10px}
