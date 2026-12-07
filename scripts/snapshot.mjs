@@ -61,6 +61,7 @@ try {
     offers.push({
       id: isB ? 'b:' + e.bundle.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') : m.id,
       n: isB ? e.bundle.name : (m.name || m.title), i: img, p: e.finalPrice, s: e.layout?.name || '',
+      si: e.layout?.index ?? null, sr: e.layout?.rank ?? null, sc: e.layout?.category || '', sid: e.layout?.id || '', sp: e.sortPriority ?? null, ts: e.tileSize || '',
       tl: isB ? `Lote · ${items.length} objetos` : (k === 'track' ? 'Canción' : m.type?.displayValue || ''),
       th: RAR2THEME[r] || (k === 'track' || k === 'instrument' ? 'music' : k === 'car' ? 'speed' : RAR.includes(r) ? r : 'common'),
       items: items.map(([, x]) => x.id)
