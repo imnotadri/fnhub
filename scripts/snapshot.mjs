@@ -163,10 +163,19 @@ try {
       if (r.quantity > 1) o.x = r.quantity;
       if (it.set?.name) o.set = it.set.name;
       if (it.series?.name) o.sr = it.series.name;
-      const vs = (it.variants || []).map(v => ({ c: v.name || '', o: (v.options || []).filter(x => x.icon).slice(0, 12).map(x => ({ n: x.name || '', i: x.icon })) })).filter(v => v.o.length > 1);
-      if (vs.length && /character|backpack|pickaxe|glider/.test(o.ti)) o.v = vs.slice(0, 6);
+      const vs = (it.variants || []).map(v => ({ c: v.name || '', o: (v.options || []).filter(x => x.icon).slice(0, 30).map(x => ({ n: x.name || '', i: x.icon })) })).filter(v => v.o.length > 1);
+      if (vs.length && /character|backpack|pickaxe|glider/.test(o.ti)) o.v = vs.slice(0, 10);
+      // fichas de estilo: su icono es una muestra de color; la imagen real está en los estilos del propio objeto
+      if (o.ti === 'varianttoken') { const rr = tokRender(it); if (rr) { o.ri = rr.i; o.bn = rr.nm; o.bt = rr.t; } }
       return o;
     };
+    const optIdx = [];
+    for (const sp of j.seasonPasses || []) for (const c of sp.categories || []) for (const pg of c.pages || []) for (const e of pg.entries || []) for (const r of e.rewards || []) for (const v of r.item?.variants || []) for (const op of v.options || []) if (op.icon && op.name) optIdx.push({ id: String(r.item.id || '').toLowerCase(), n: op.name.toLowerCase(), i: op.icon, nm: r.item.name || '', t: r.item.type?.name || '' });
+    function tokRender(it) {
+      const base = String(it.id || '').replace(/^VTID_/i, '').replace(/_[^_]+$/, '').toLowerCase(), tn = String(it.name || '').toLowerCase().trim();
+      if (!base || !tn) return null;
+      return optIdx.find(x => x.id.startsWith(base) && (x.n === tn || x.n.startsWith(tn + ' (') || x.n.startsWith(tn + ' '))) || null;
+    }
     const qmap = new Map();
     try {
       const qj = await get('/v1/quests?lang=es');
@@ -186,6 +195,12 @@ try {
       const sc = sp.streamedContent || {};
       return { m: sp.modeId, n: sp.passName, s: sp.seasonName, num: sp.seasonNumber, st: sp.seasonStart, en: sp.seasonEnd, until: sc.seasonEndDateTime || null, untilT: sc.seasonEndDateText || '', desc: sc.purchaseDescription || '', p: sp.price, pb: sp.bundlePrice, lp: sp.levelPrice, lpb: sp.levelBundlePrice, lv: [sp.minLevel, sp.maxLevel], cur, cats };
     }).filter(x => x.cats.length);
+    try {
+      const toks = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ti === 'varianttoken') toks.push(r);
+      const ok = toks.filter(r => r.ri);
+      console.log(`Fichas de estilo con imagen real: ${ok.length}/${toks.length}` + (toks.length - ok.length ? ' · sin imagen: ' + toks.filter(r => !r.ri).slice(0, 8).map(r => r.id + ' «' + r.n + '»').join(', ') : ''));
+      for (const r of ok.slice(0, 3)) { const a = await fetch(r.ri); const b = await fetch(r.img); console.log(`  ${r.n} (${r.bn}): render ${a.status} ${(await a.arrayBuffer()).byteLength} B · muestra ${b.status} ${(await b.arrayBuffer()).byteLength} B · ${r.ri}`); }
+    } catch (e) { console.log('Fichas de estilo: ' + e.message); }
     { let qa = 0, qf = 0; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) if (e.q) { qa++; if (e.r.length) qf++; } console.log(`Huecos de misión con recompensa: ${qf}/${qa}`); }
     if (passes.length) { await writeFile('data/passes.json', JSON.stringify({ date: new Date().toISOString(), passes })); console.log('Pases de temporada: ' + passes.map(x => `${x.n} (${x.s}, ${x.cats.length} págs.)`).join(', ')); }
   } catch (e) { console.log('Pases de temporada: ' + e.message); }
