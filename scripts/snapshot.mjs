@@ -126,6 +126,8 @@ try {
   const fa = JSON.parse(await readFile('data/shop-latest.json', 'utf8'));
   const es = fa.data?.entries || [];
   const multi = es.filter(e => ((e.newDisplayAsset?.materialInstances || []).length + (e.newDisplayAsset?.renderImages || []).length) > 1);
+  const bySec = {}; for (const e of es) { const n = (e.layout?.name || '-').trim(); bySec[n] = bySec[n] || (e.layout?.background ? 'sí' : 'no'); }
+  console.log('Fondos por sección: ' + Object.entries(bySec).map(([n, v]) => n + '=' + v).join(' | '));
   console.log('Tarjetas con varias imágenes: ' + multi.length + ' de ' + es.length + ' · ejemplo: ' + (multi[0] ? JSON.stringify({ name: multi[0].bundle?.name || multi[0].brItems?.[0]?.name, mi: (multi[0].newDisplayAsset.materialInstances || []).map(m => Object.keys(m.images || {})), ri: (multi[0].newDisplayAsset.renderImages || []).map(r => r.productTag) }) : '-'));
 } catch (e) { console.log('diag: ' + e.message); }
 
