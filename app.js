@@ -150,7 +150,7 @@ function themeOf(it, extra = '') {
   if (it.k === 'legokit') return 'lego';
   return RARITY_THEME[it.r] ? it.r : 'common';
 }
-const isCollab = th => !!THEMES[th] && !RARITY_THEME[th];
+const isCollab = th => !!THEMES[th] && !RARITY_THEME[th] && th !== 'music' && th !== 'speed';
 
 /* ítem ligero común a tienda, catálogo e historial */
 function slim(raw, k) {
@@ -328,7 +328,7 @@ async function loadShop() {
     if (!S.raw) { $('#shopErr').innerHTML = '<div class="err">No se ha podido cargar la tienda y no hay ninguna guardada todavía. Comprueba la conexión; la app lo reintentará sola.</div>'; $('#shop').innerHTML = ''; }
     return;
   }
-  if (src !== 'cache') { S.fetchedAt = Date.now(); IDB.set('shop', { t: S.fetchedAt, data: raw }); }
+  if (src !== 'cache') { S.fetchedAt = Date.now(); if (!S.raw || S.raw.hash !== raw.hash) IDB.set('shop', { t: S.fetchedAt, data: raw }); }
   const changed = !S.raw || S.raw.hash !== raw.hash || S.shopSrc !== src;
   S.raw = raw; S.shopSrc = src; S.vbIcon = raw.vbuckIcon || '';
   if (changed) applyShop();
@@ -368,7 +368,8 @@ function updateStatus() {
 
 function buildShopFilters() {
   const cats = {}; for (const o of S.offers) cats[o.c] = (cats[o.c] || 0) + 1;
-  const keys = Object.keys(cats).sort((a, b) => (CAT_ORDER.indexOf(a) + 1 || 99) - (CAT_ORDER.indexOf(b) + 1 || 99));
+  const ord = c => c === 'canciones' || c === 'musica' ? 200 : (CAT_ORDER.indexOf(c) + 1 || 99);
+  const keys = Object.keys(cats).sort((a, b) => ord(a) - ord(b));
   if (S.filt.cat !== 'all' && !cats[S.filt.cat]) S.filt.cat = 'all';
   $('#cats').innerHTML = `<button class="chip${S.filt.cat === 'all' ? ' on' : ''}" data-cat="all">Todo <i>${S.offers.length}</i></button>` +
     keys.map(k => `<button class="chip${S.filt.cat === k ? ' on' : ''}" data-cat="${esc(k)}">${esc(catLabel(k))} <i>${cats[k]}</i></button>`).join('');
@@ -404,22 +405,31 @@ function renderShop() {
     ['all', all.length, 'artículos', 'var(--blue)'], ['new', nNew, 'nuevos', 'var(--yellow)'],
     ['back', nBack, 'regresan', 'var(--cyan)'], ['leave', nLeave, 'último día', 'var(--red)'],
     ...(gone ? [['gone', gone.length, 'se fueron', 'var(--mute)']] : [])
-  ].map(([k, n, l, c]) => `<button class="stat${tg.has(k) ? ' on' : ''}" data-st="${k}" style="--k:${c}"><b>${nf.format(n)}</b><span>${l}</span></button>`).join('');
+  ].filter(([k, n]) => k !== 'all' && n > 0).map(([k, n, l, c]) => `<button class="stat${tg.has(k) ? ' on' : ''}" data-st="${k}" style="--k:${c}"><i></i>${nf.format(n)} ${l}</button>`).join('');
   const l = filteredOffers();
   $('#count').innerHTML = l.length !== all.length ? `<b>${nf.format(l.length)}</b> de ${nf.format(all.length)}${S.filt.wish ? ' · tu lista de deseos' : ''}` : '';
   if (!l.length) { $('#shop').innerHTML = '<div class="empty"><b>Sin resultados</b>Prueba con otra búsqueda o quita filtros.</div>'; return; }
   let html = '';
   if (S.filt.sort === 'shop') {
+    const isMusic = o => o.c === 'canciones' || o.c === 'musica';
+    const music = l.filter(isMusic), rest = l.filter(o => !isMusic(o));
     const secs = new Map();
-    for (const o of l) { if (!secs.has(o.sec)) secs.set(o.sec, { i: o.secI, r: o.secR, f: o.ord, l: [] }); secs.get(o.sec).l.push(o); }
-    const arr = [...secs].sort((a, b) => a[1].i - b[1].i || b[1].r - a[1].r || a[1].f - b[1].f);
+    for (const o of rest) { if (!secs.has(o.sec)) secs.set(o.sec, { i: o.secI, r: o.secR, f: o.ord, l: [] }); secs.get(o.sec).l.push(o); }
+    for (const s of secs.values()) s.score = s.l.filter(o => isCollab(o.th)).length / s.l.length;
+    const tier = s => s.score >= .5 ? 0 : s.score > 0 ? 1 : 2;
+    const arr = [...secs].sort((a, b) => tier(a[1]) - tier(b[1]) || a[1].i - b[1].i || b[1].r - a[1].r || a[1].f - b[1].f);
     for (const [name, s] of arr) {
-      s.l.sort((a, b) => b.sp - a.sp || a.ord - b.ord);
+      s.l.sort((a, b) => isCollab(b.th) - isCollab(a.th) || b.sp - a.sp || a.ord - b.ord);
       html += `<div class="sec"><h2>${esc(name)}</h2><span>${s.l.length}</span></div><div class="grid">${s.l.map(o => cardHTML(o)).join('')}</div>`;
+    }
+    if (music.length) {
+      const open = S.musicOpen || (S.filt.cat === 'canciones' || S.filt.cat === 'musica');
+      html += `<details class="fold" id="musicFold"${open ? ' open' : ''}><summary><span>Música y canciones</span><b>${music.length}</b></summary>${open ? `<div class="grid">${music.map(o => cardHTML(o)).join('')}</div>` : ''}</details>`;
     }
   } else html = `<div class="grid" style="margin-top:14px">${l.map(o => cardHTML(o)).join('')}</div>`;
   $('#shop').innerHTML = html;
-  observeCards($('#shop'));
+  const mf = $('#musicFold');
+  if (mf) mf.addEventListener('toggle', () => { S.musicOpen = mf.open; if (mf.open && !mf.querySelector('.grid')) { const m = filteredOffers().filter(o => o.c === 'canciones' || o.c === 'musica'); mf.insertAdjacentHTML('beforeend', `<div class="grid">${m.map(o => cardHTML(o)).join('')}</div>`); } });
 }
 
 function goneToday() {
@@ -438,8 +448,7 @@ async function loadYesterdayFromHistory() {
 }
 
 /* animaciones solo en tarjetas visibles */
-const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => { for (const e of es) e.target.classList.toggle('on', e.isIntersecting); }, { rootMargin: '80px' }) : null;
-function observeCards(root) { if (io) $$('.card', root).forEach(c => io.observe(c)); }
+function observeCards() { }
 
 /* ================= detalle ================= */
 function openSheet(html, cls = '') {
@@ -1227,19 +1236,19 @@ addEventListener('online', () => { lastCheck = 0; maybeRefresh(); });
   const cv = $('#particles'); if (!cv || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const cx = cv.getContext('2d'); let W, H, dpr, ps = [];
   const cols = ['58,215,255', '138,60,255', '255,214,10', '255,255,255'];
-  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); const n = Math.round(Math.min(48, W * H / 22000)); ps = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.8 + .4, v: Math.random() * .25 + .06, d: Math.random() * Math.PI * 2, c: cols[Math.random() * cols.length | 0], a: Math.random() * .5 + .25 })); };
+  const sprites = cols.map(c => { const s = document.createElement('canvas'); s.width = s.height = 32; const g2 = s.getContext('2d'), g = g2.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, `rgba(${c},1)`); g.addColorStop(1, `rgba(${c},0)`); g2.fillStyle = g; g2.fillRect(0, 0, 32, 32); return s; });
+  const size = () => { dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); const n = Math.round(Math.min(26, W * H / 30000)); ps = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.8 + .4, v: Math.random() * .25 + .06, d: Math.random() * Math.PI * 2, ci: Math.random() * cols.length | 0, a: Math.random() * .5 + .25 })); };
   size(); addEventListener('resize', size);
+  let scrolling = false, sT; addEventListener('scroll', () => { scrolling = true; clearTimeout(sT); sT = setTimeout(() => scrolling = false, 180); }, { passive: true });
   let last = 0;
   const loop = t => {
     requestAnimationFrame(loop);
-    if (document.hidden || t - last < 33) return; last = t;
+    if (document.hidden || scrolling || t - last < 40) return; last = t;
     cx.clearRect(0, 0, W, H);
     for (const p of ps) {
       p.y -= p.v; p.d += .01; p.x += Math.sin(p.d) * .2;
       if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W; }
-      const g = cx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 6);
-      g.addColorStop(0, `rgba(${p.c},${p.a})`); g.addColorStop(1, `rgba(${p.c},0)`);
-      cx.fillStyle = g; cx.beginPath(); cx.arc(p.x, p.y, p.r * 6, 0, 7); cx.fill();
+      const sp = sprites[p.ci], d = p.r * 12; cx.globalAlpha = p.a; cx.drawImage(sp, p.x - d / 2, p.y - d / 2, d, d);
     }
   };
   requestAnimationFrame(loop);
