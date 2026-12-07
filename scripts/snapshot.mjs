@@ -235,6 +235,23 @@ try {
       let drop = 0; for (const r of all) { const sd = verdict.get(r.ri); if (sd >= 0 && sd < 3.5) { delete r.ri; delete r.bn; delete r.bt; drop++; } }
       console.log(`Imágenes de estilo analizadas: ${verdict.size} · sin detalle (muestras) descartadas en ${drop} fichas · detalle: ` + [...verdict].sort((a, b) => a[1] - b[1]).filter((_, k, A) => k < 5 || k > A.length - 6).map(([u, sd]) => u.split('/').pop().replace(/\.(webp|png)$/, '') + '=' + sd.toFixed(1)).join(', '));
     } catch (e) { console.log('Análisis de imágenes no disponible: ' + e.message + ' · se descartan todas por seguridad'); for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ri && /_Color_/i.test(r.ri)) { delete r.ri; delete r.bn; delete r.bt; } }
+    try {
+      const objs = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ti !== 'varianttoken' && r.id && !/^currency|^athenaseasonal|pavos/i.test(r.id + r.n)) objs.push(r);
+      const ids = [...new Set(objs.map(r => r.id))], fa = new Map();
+      for (let k = 0; k < ids.length; k += 40) {
+        const q = ids.slice(k, k + 40).map(i => 'id=' + encodeURIComponent(i)).join('&');
+        const res = await fetch(`${API}/v2/cosmetics/br/search/ids?language=es&${q}`);
+        if (res.ok) for (const it of (await res.json()).data || []) fa.set(String(it.id).toLowerCase(), it);
+      }
+      let nf = 0, nv = 0, nfb = 0;
+      for (const r of objs) {
+        const it = fa.get(String(r.id).toLowerCase()); if (!it) continue;
+        if (it.images?.featured && /^character_/i.test(r.id)) { r.full = it.images.featured; nf++; }
+        const ic = it.images?.icon || it.images?.smallIcon; if (ic) { r.fb = ic; if (!r.img) r.img = ic; nfb++; }
+        if (it.showcaseVideo && /^character_/i.test(r.id)) { r.vid = it.showcaseVideo; nv++; }
+      }
+      console.log(`Fortnite-API en el pase: ${fa.size}/${ids.length} objetos · cuerpo entero ${nf} · respaldo ${nfb} · vídeos ${nv}`);
+    } catch (e) { console.log('Fortnite-API en el pase: ' + e.message); }
     // recreación de los estilos de color: Epic solo publica una muestra de color, así que se tiñe la imagen real
     // de cada objeto con el color exacto de esa muestra (conservando sombras y brillos)
     try {
@@ -245,7 +262,7 @@ try {
       const hsl2rgb = (h, s, l) => { if (!s) return [l * 255, l * 255, l * 255]; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, k = h / 360; return [hue2(p, q, k + 1 / 3) * 255, hue2(p, q, k) * 255, hue2(p, q, k - 1 / 3) * 255]; };
       const hd = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
       const raw = new Map();
-      const getRaw = async u => { if (!raw.has(u)) { const buf = Buffer.from(await (await fetch(u)).arrayBuffer()); raw.set(u, await sharp(buf).ensureAlpha().raw().toBuffer({ resolveWithObject: true })); } return raw.get(u); };
+      const getRaw = async u => { if (!raw.has(u)) { const buf = Buffer.from(await (await fetch(u)).arrayBuffer()); raw.set(u, await sharp(buf).resize(512, 512, { fit: 'inside', withoutEnlargement: true }).ensureAlpha().raw().toBuffer({ resolveWithObject: true })); } return raw.get(u); };
       const items = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ti !== 'varianttoken') items.push(r);
       const KIND2 = { character: 'character', backpack: 'backpack', backbling: 'backpack', pickaxe: 'pickaxe', glider: 'glider', contrail: 'contrail' };
       let made = 0, tried = 0; const log = [];
@@ -255,7 +272,8 @@ try {
         const kind = KIND2[m[1].toLowerCase()], key = m[2].toLowerCase(); if (!kind) continue;
         const opt = tokRender({ id: r.id, name: r.n });
         if (opt && !/color/i.test(opt.ch || '') && !/\(/.test(opt.n)) continue; // solo estilos de color
-        const base = items.find(it => it.id.toLowerCase().startsWith(kind + '_' + key) && it.img) || (opt?.img ? { img: opt.img, n: opt.nm } : null);
+        const bi = items.find(it => it.id.toLowerCase().startsWith(kind + '_' + key) && (it.full || it.img));
+        const base = bi ? { img: bi.full || bi.img, n: bi.n } : (opt?.img ? { img: opt.img, n: opt.nm } : null);
         if (!base) continue;
         tried++;
         try {
@@ -293,13 +311,6 @@ try {
       }
       console.log(`Recreaciones de estilos de color: ${made}/${tried} · ` + log.join(' | '));
     } catch (e) { console.log('Recreaciones de estilos de color: ' + e.message); }
-    // vídeo de cada traje del pase (para ver sus estilos de verdad)
-    try {
-      const outs = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (/^character_/i.test(r.id) && r.ti !== 'varianttoken' && !outs.some(o => o.id === r.id)) outs.push(r);
-      let nv = 0;
-      for (const r of outs.slice(0, 40)) { try { const q = await fetch(`${API}/v2/cosmetics/br/${encodeURIComponent(r.id)}?language=es`); if (!q.ok) continue; const v = (await q.json()).data?.showcaseVideo; if (v) { r.vid = v; nv++; } } catch { } }
-      console.log(`Vídeos de trajes del pase: ${nv}/${outs.length}`);
-    } catch (e) { console.log('Vídeos del pase: ' + e.message); }
     if (passes.length) { await writeFile('data/passes.json', JSON.stringify({ date: new Date().toISOString(), passes })); console.log('Pases de temporada: ' + passes.map(x => `${x.n} (${x.s}, ${x.cats.length} págs.)`).join(', ')); }
   } catch (e) { console.log('Pases de temporada: ' + e.message); }
   const shop = await get('/v1/shop/item-shop?lang=es');

@@ -1348,6 +1348,8 @@ ${!items.length ? '<div class="empty"><b>Nada anunciado</b>Ahora mismo no hay co
 }
 
 /* ================= pase de batalla ================= */
+const faIcon = id => id ? `https://fortnite-api.com/images/cosmetics/br/${String(id).toLowerCase()}/icon.png` : '';
+window.fbImg = el => { const f = el.dataset.fb; if (f && el.getAttribute('src') !== f) el.src = f; else el.style.opacity = 0; };
 const PCUR = { AthenaBattleStar: ['★', 'estrella de batalla', 'estrellas de batalla'], JunoSeasonPassCurrency: ['◆', 'punto de pase', 'puntos de pase'], MusicPassNote: ['♪', 'nota', 'notas'] };
 let passLoad = null;
 function loadPasses() {
@@ -1402,7 +1404,7 @@ ${e.f ? '<i class="bpf">GRATIS</i>' : ''}${e.q ? '<i class="bpc bpq">MISIÓN</i>
 <span class="bpn"><b><i class="swd"></i>${esc(tk.m.n)}</b><small>Estilo de color · ${esc(tk.base.n)}</small></span></button>`;
   const m = bpMain(e), more = e.r.length - 1;
   return `<button class="bpt t-${esc(m.rar || 'common')}${e.w === 2 ? ' w2' : ''}" ${at} aria-label="${esc(m.n)}">
-<img src="${esc(m.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
+<img${m.full ? ' class="full"' : ''} src="${esc(m.full || m.img || m.fb || faIcon(m.id))}" data-fb="${esc(m.fb || faIcon(m.id))}" alt="" loading="lazy" decoding="async" onerror="fbImg(this)">
 ${e.f ? '<i class="bpf">GRATIS</i>' : ''}${e.q ? '<i class="bpc bpq">MISIÓN</i>' : e.c != null ? `<i class="bpc">${e.c ? `${cur[0]} ${e.c}` : 'Incluido'}</i>` : ''}
 <span class="bpn"><b>${esc(m.x ? `${nf.format(m.x)} ${m.n}` : m.n)}${more > 0 ? ` <em>+${more}</em>` : ''}</b><small>${esc(m.t)}</small></span></button>`;
 }
@@ -1479,8 +1481,9 @@ ${tk.parts.length < tk.kinds.length ? `<p class="fine">Sin imagen para ${tk.kind
 </div></div>`, 'page');
     return;
   }
-  const slides = [{ n: m.n, img: m.img }];
-  for (const r of e.r) if (r !== m && r.img) slides.push({ n: r.n, img: r.img });
+  const slides = [{ n: m.full ? `${m.n} · cuerpo entero` : m.n, img: m.full || m.img || m.fb }];
+  if (m.full && m.img) slides.push({ n: m.n, img: m.img });
+  for (const r of e.r) if (r !== m && (r.full || r.img || r.fb)) slides.push({ n: r.n, img: r.full || r.img || r.fb });
   for (const v of m.v || []) for (const o of v.o) if (slides.length < 30 && !slides.some(x => x.img === o.i)) slides.push({ n: `${v.c} · ${o.n}`, img: o.i });
   const how = e.q ? (e.qn ? `Recompensa de misión: ${e.qn}.` : 'Recompensa de misión.') : e.f ? 'Gratis, sin comprar el pase.' : e.c === 0 ? 'Viene con la página.' : e.c != null ? `${e.c} ${e.c === 1 ? cur[1] : cur[2]}.` : '';
   openSheet(`<div class="pg" style="--c1:#3b2a9a;--c3:#100c33">

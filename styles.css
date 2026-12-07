@@ -828,3 +828,8 @@ body:not(.has-secbg) #secbg{opacity:0}
 .bpt.vtc img{object-fit:contain;object-position:center 30%;padding:6px 4px 30px}
 .bpt.vtc.w2 img{object-fit:contain;padding:6px 4px 30px}
 .bpt .swd{width:14px;height:14px}
+
+/* pase: cuerpo entero sin recortes y estilos completos */
+.bpt img.full,.bpt.w2 img.full{object-fit:contain;object-position:center bottom;padding:8px 6px 0}
+.bpt.vtr img{object-fit:contain;object-position:center 40%;padding:6px 4px 30px}
+.bpt.vtc img{object-position:center bottom;padding:8px 6px 0}
