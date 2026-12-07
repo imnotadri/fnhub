@@ -82,15 +82,16 @@
         </select></label>
         <label>Rareza o serie<select id="fRar"></select></label>
         <label>Colaboración o temática<select id="fCol"></select></label>
+        <div class="chips" id="cats" style="grid-column:1/-1"></div>
         <div class="toggles">
           <button class="chip" data-t="new">Nuevos</button><button class="chip" data-t="back">Regresan</button>
           <button class="chip" data-t="leave">Se van pronto</button><button class="chip" data-t="disc">Con descuento</button>
           <button class="chip" data-t="clear">Quitar filtros</button>
         </div>
       </div>
-      <div class="chips" id="cats"></div>
       <p class="count" id="count"></p>
     </div>
+    <div class="snav hidden" id="snav"><button class="snb" aria-label="Secciones"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 7h14M8 12h8M10.5 17h3"/></svg></button><button class="snh"><span id="snavName"></span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="sdrop" id="sdrop"></div></div>
     <div id="shop"></div>
   </section>
 

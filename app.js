@@ -169,6 +169,7 @@ function slim(raw, k) {
   };
   const u = v => typeof v === 'string' ? v : v && (v.large || v.wide || v.small) || '';
   if (raw.showcaseVideo) it.vid = raw.showcaseVideo;
+  if (k === 'track') { it.art = raw.artist || ''; it.dur = raw.duration || 0; it.yr = raw.releaseYear || ''; }
   if (u(i.lego)) it.lg = u(i.lego);
   if (u(i.bean)) it.bn = u(i.bean);
   if (Array.isArray(raw.variants)) {
@@ -234,7 +235,8 @@ function normShop(raw) {
       r: m.r, rl: m.s || m.rl, rk: m.sb || m.r, th, img,
       p: e.finalPrice ?? 0, reg: e.regularPrice ?? 0, out, inDay,
       sec: (e.layout?.name || '').trim() || 'Más artículos', secI: e.layout?.index ?? 999, secR: e.layout?.rank ?? 0, secC: (e.layout?.category || '').trim(), sp: e.sortPriority ?? 0,
-      colors: e.colors || null, banner: e.banner?.value || '',
+      colors: e.colors || null, banner: e.banner?.value || '', bg: e.layout?.background || '',
+      tw: +((e.tileSize || '').match(/Size_(\d+)_x/) || [0, 1])[1] || 1,
       hk, isNew, away, last, first, times, cont, ord: offers.length, gal
     };
     o.q = norm([o.name, o.tl, o.rl, o.sec, THEMES[th], ...items.map(x => x.n + ' ' + x.set)].join(' '));
@@ -284,6 +286,35 @@ ${st2.o ? '<span class="own">LO TENGO</span>' : st2.w ? '<span class="wish">LO Q
 </article>`;
 }
 
+function vIcon() { return '<i class="vbw">V</i>'; }
+function tileHTML(o) {
+  const c1 = hex(o.colors?.color1) || '#4a4f6e', c2 = hex(o.colors?.color2) || c1, c3 = hex(o.colors?.color3) || '#1d1f33', tb = hex(o.colors?.textBackgroundColor) || c3;
+  const disc = o.reg > o.p && o.p > 0 ? o.reg - o.p : 0;
+  const tags = [];
+  if (o.banner) tags.push(`<span class="tg y">${esc(o.banner)}</span>`);
+  if (leaveLabel(o.out) === 'Último día') tags.push('<span class="tg g">Termina hoy</span>');
+  const sub = o.m.k === 'track' && !o.isB ? o.m.art : '';
+  return `<article class="tile w${Math.min(o.tw || 1, 4)}" data-o="${esc(o.key)}" style="--c1:${c1};--c2:${c2};--c3:${c3};--tb:${tb}" tabindex="0" role="button" aria-label="${esc(o.name)}">
+<img class="ti" src="${esc(o.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
+${tags.length ? `<div class="tgs">${tags.join('')}</div>` : ''}
+<div class="tm">${o.isB && disc ? `<span class="dpill">${nf.format(disc)} pavos de descuento</span>` : ''}${sub ? `<span class="tsub">${esc(sub)}</span>` : ''}<span class="tn">${esc(o.name)}</span>
+<span class="tpr">${o.p ? `${vIcon()}${nf.format(o.p)}${o.reg > o.p ? `<s>${nf.format(o.reg)}</s>` : ''}` : 'Gratis'}</span></div>
+<button class="tplus${col[o.id]?.w ? ' on' : ''}" data-wishq="${esc(o.id)}" aria-label="Añadir a mi lista de deseos"></button>
+</article>`;
+}
+function orderInSection(list) {
+  // Epic coloca cada lote seguido de sus objetos sueltos; el resto por prioridad
+  const byId = new Map(list.filter(o => !o.isB).map(o => [o.m.id, o]));
+  const used = new Set(), units = [];
+  for (const b of list.filter(o => o.isB).sort((a, c) => a.sp - c.sp || a.ord - c.ord)) {
+    const grp = [b];
+    for (const it of b.items) { const s = byId.get(it.id); if (s && !used.has(s)) { grp.push(s); used.add(s); } }
+    units.push({ sp: b.sp, ord: b.ord, l: grp });
+  }
+  for (const o of list) if (!o.isB && !used.has(o)) units.push({ sp: o.sp, ord: o.ord, l: [o] });
+  units.sort((a, c) => a.sp - c.sp || a.ord - c.ord);
+  return units.flatMap(u => u.l);
+}
 function itemCard(it, extraBadge = '') {
   const st = col[it.id] || {};
   const inShop = S.shopIds.has(it.id);
@@ -410,32 +441,46 @@ function renderShop() {
   $('#count').innerHTML = l.length !== all.length ? `<b>${nf.format(l.length)}</b> de ${nf.format(all.length)}${S.filt.wish ? ' · tu lista de deseos' : ''}` : '';
   if (!l.length) { $('#shop').innerHTML = '<div class="empty"><b>Sin resultados</b>Prueba con otra búsqueda o quita filtros.</div>'; return; }
   let html = '';
-  if (S.filt.sort === 'shop') {
-    const isMusic = o => o.c === 'canciones' || o.c === 'musica';
-    const music = l.filter(isMusic), rest = l.filter(o => !isMusic(o));
-    // Orden real de Epic: las secciones por su posición (index); las que comparten categoría
-    // (p. ej. «Ídolos») van juntas donde aparece la primera, ordenadas por rank; dentro, prioridad.
+  const sectioned = S.filt.sort === 'shop';
+  $('#snav').classList.toggle('hidden', !sectioned);
+  if (sectioned) {
     const secs = new Map();
-    for (const o of rest) { if (!secs.has(o.sec)) secs.set(o.sec, { i: o.secI, r: o.secR, c: o.secC, l: [] }); secs.get(o.sec).l.push(o); }
-    const catPos = {};
-    for (const s of secs.values()) if (s.c) catPos[s.c] = Math.min(catPos[s.c] ?? 1e9, s.i);
-    const pos = s => s.c ? catPos[s.c] : s.i;
-    const arr = [...secs].sort((a, b) => pos(a[1]) - pos(b[1]) || (a[1].c && a[1].c === b[1].c ? a[1].r - b[1].r : 0) || a[1].i - b[1].i);
-    let lastCat = '';
-    for (const [name, s] of arr) {
-      s.l.sort((a, b) => b.sp - a.sp || a.ord - b.ord);
-      if (s.c && s.c !== lastCat) html += `<div class="cat-h">${esc(s.c)}</div>`;
-      lastCat = s.c;
-      html += `<div class="sec${s.c ? ' sub' : ''}"><h2>${esc(name)}</h2><span>${s.l.length}</span></div><div class="grid">${s.l.map(o => cardHTML(o)).join('')}</div>`;
-    }
-    if (music.length) {
-      const open = S.musicOpen || (S.filt.cat === 'canciones' || S.filt.cat === 'musica');
-      html += `<details class="fold" id="musicFold"${open ? ' open' : ''}><summary><span>Música y canciones</span><b>${music.length}</b></summary>${open ? `<div class="grid">${music.map(o => cardHTML(o)).join('')}</div>` : ''}</details>`;
-    }
-  } else html = `<div class="grid" style="margin-top:14px">${l.map(o => cardHTML(o)).join('')}</div>`;
+    for (const o of l) { if (!secs.has(o.sec)) secs.set(o.sec, { i: o.secI, r: o.secR, c: o.secC, bg: '', l: [] }); const x = secs.get(o.sec); x.l.push(o); if (!x.bg && o.bg) x.bg = o.bg; }
+    const arr = [...secs].sort((a, b) => b[1].r - a[1].r || a[1].i - b[1].i);
+    S.secList = arr.map(([n, x], k) => ({ n, c: x.c, id: 'sec-' + k }));
+    arr.forEach(([name, x], k) => {
+      const list = orderInSection(x.l);
+      const f = list[0]?.colors || {};
+      const bg = x.bg ? `background-image:linear-gradient(rgba(8,10,30,.15),rgba(8,10,30,.35)),url('${esc(x.bg)}')` : `background-image:linear-gradient(180deg,${hex(f.color1) || '#2b3a8f'},${hex(f.color3) || '#101433'})`;
+      const isTracks = list.length > 12 && list.every(o => o.c === 'canciones');
+      const shown = isTracks && !S.allTracks ? list.slice(0, 8) : list;
+      html += `<section class="ssec" id="sec-${k}" data-sec="${esc(name)}" style="${bg}"><h2 class="stitle">${esc(name)}</h2><div class="sgrid">${shown.map(tileHTML).join('')}</div>${shown.length < list.length ? `<button class="vertodo" data-alltracks>Ver todo</button>` : ''}</section>`;
+    });
+  } else html = `<div class="sgrid flat">${l.map(tileHTML).join('')}</div>`;
   $('#shop').innerHTML = html;
-  const mf = $('#musicFold');
-  if (mf) mf.addEventListener('toggle', () => { S.musicOpen = mf.open; if (mf.open && !mf.querySelector('.grid')) { const m = filteredOffers().filter(o => o.c === 'canciones' || o.c === 'musica'); mf.insertAdjacentHTML('beforeend', `<div class="grid">${m.map(o => cardHTML(o)).join('')}</div>`); } });
+  if (sectioned) buildSecNav();
+}
+
+/* barra fija con la sección actual y desplegable de secciones */
+let secIO = null;
+function buildSecNav() {
+  const list = S.secList || [];
+  let h = '', k = 0;
+  while (k < list.length) {
+    const s = list[k];
+    if (s.c) {
+      const grp = []; while (k < list.length && list[k].c === s.c) grp.push(list[k++]);
+      h += `<div class="sdg"><button class="sdi cat" data-cat-t>${esc(s.c)}<i></i></button><div class="sdsub">${grp.map(x => `<button class="sdi" data-go="${x.id}">${esc(x.n)}</button>`).join('')}</div></div>`;
+    } else { h += `<button class="sdi" data-go="${s.id}">${esc(s.n)}</button>`; k++; }
+  }
+  $('#sdrop').innerHTML = h;
+  $('#snavName').textContent = list[0]?.n || '';
+  secIO?.disconnect();
+  secIO = new IntersectionObserver(es => {
+    const vis = es.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+    if (vis) $('#snavName').textContent = vis.target.dataset.sec;
+  }, { rootMargin: '-130px 0px -70% 0px' });
+  $$('.ssec').forEach(x => secIO.observe(x));
 }
 
 function goneToday() {
@@ -486,38 +531,81 @@ function histHTML(h, day) {
   return `<div class="tl">${list.map(d => `<span>${esc(fmtDay(d))}</span>`).join('')}</div>${h.length > 24 ? `<p class="note">Y ${h.length - 24} apariciones más.</p>` : ''}`;
 }
 
+const ytThumb = id => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+const fmtDur = sec => sec ? `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}` : '';
+function bigPrice(o) { return o.p ? `<div class="pgp">${vIcon()}<b>${nf.format(o.p)}</b>${o.reg > o.p ? `<s>${nf.format(o.reg)}</s>` : ''}</div>` : '<div class="pgp"><b>Gratis</b></div>'; }
+function stageHTML(id, slides, mode) {
+  if (!slides.length) return '';
+  return `<div class="stage" id="${id}" data-mode="${mode}"${mode === 'i' ? ' hidden' : ''}>
+<div class="slides">${slides.map((x, k) => `<div class="slide" data-k="${k}"${x.vid ? ` data-yt="${esc(x.vid)}"` : ''}><img class="sart${x.vid ? ' cover' : ''}" src="${esc(x.img)}" alt="" ${k ? 'loading="lazy"' : ''} onerror="this.style.opacity=0"></div>`).join('')}</div>
+${mode === 'v' ? '<div class="vctl"><button data-vplay aria-label="Pausa">❚❚</button><button data-vmute aria-label="Sonido">🔇</button></div>' : ''}
+${slides.length > 1 ? `<button class="sl-nav prev" data-sl="-1" aria-label="Anterior">‹</button><button class="sl-nav next" data-sl="1" aria-label="Siguiente">›</button>` : ''}
+<p class="cap">${esc(slides[0].n || '')}</p>
+${slides.length > 1 ? `<div class="dots">${slides.map((_, k) => `<i${k ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
+</div>`;
+}
 function openOffer(o) {
   S.cur = { type: 'o', key: o.key };
-  const rows = [['Sección', esc(o.sec)], ['Precio', price(o.p, o.reg)]];
-  if (o.isB && o.sep) rows.push(['Por separado hoy', `${price(o.sep)}${o.sep > o.p ? ` · ahorras ${nf.format(o.sep - o.p)}` : ''}`]);
-  if (o.reg > o.p) rows.push(['Descuento', `${nf.format(o.reg - o.p)} paVos (${Math.round((1 - o.p / o.reg) * 100)}%)`]);
-  if (o.out && o.out.getFullYear() < 9000) rows.push(['Sale de la tienda', esc(fmtDT(o.out))]);
-  if (o.hk) {
-    if (o.first) rows.push(['Primera aparición', esc(fmtDay(o.first))]);
-    rows.push(['Veces en la tienda', nf.format(o.times)]);
-  }
-  if (o.m.set) rows.push(['Colección', esc(o.m.set)]);
-  if (o.m.intro) rows.push(['Introducido', esc(o.m.intro.replace(/^introducido en:\s*/i, ''))]);
-  const c1 = hex(o.colors?.color1), c3 = hex(o.colors?.color3);
-  const st = RARITY_THEME[o.th] && c1 ? ` style="--a:${c1};--b:${c3 || '#0b0b1a'}"` : '';
-  openSheet(`${grab}
-${heroHTML(o.th, st, (() => { const g = galleryList(o.isB ? null : o.m, o.gal); return g.length ? g : [['', o.img]]; })())}
-<div class="pad">
-<div class="badges" style="position:static;margin-bottom:8px">${badges(o)}${isCollab(o.th) ? `<span class="bd">${esc(THEMES[o.th])}</span>` : ''}</div>
-<h2 class="dtitle">${esc(o.name)}</h2><p class="dsub">${esc(o.tl)}${o.rl ? ' · ' + esc(o.rl) : ''}</p>
-${o.hk ? `<p class="seen">${o.isNew ? '<b>Primera vez en la tienda</b>' : o.cont ? 'Ya estaba ayer en la tienda' : `Última vez en tienda: <b>${esc(fmtDay(o.last))}</b> · hace ${plural(o.away, 'día', 'días')}`}</p>` : ''}
-${!o.isB && o.m.d ? `<p class="desc">${esc(o.m.d)}</p>` : ''}
+  const items = o.isB ? o.items : [o.m];
+  const vids = items.map(it => ({ n: it.n, vid: it.vid || '', img: it.vid ? ytThumb(it.vid) : (o.isB ? it.imgL || it.img : o.img) }));
+  const hasVid = vids.some(v => v.vid);
+  const gal = (() => { const g = galleryList(o.isB ? null : o.m, o.gal); if (o.isB) for (const it of o.items) for (const x of galleryList(it)) g.push([it.n, x[1]]); return g.length ? g : [['', o.img]]; })().map(([l, u]) => ({ n: l, img: u }));
+  const parent = !o.isB ? S.offers.find(b => b.isB && b.items.some(x => x.id === o.m.id)) : null;
+  const c1 = hex(o.colors?.color1) || '#3b4a9a', c3 = hex(o.colors?.color3) || '#11143a';
+  const sec = S.offers.find(x => x.sec === o.sec && x.bg);
+  const tags = [o.banner && `<span class="tg y">${esc(o.banner)}</span>`, leaveLabel(o.out) === 'Último día' && '<span class="tg g">Termina hoy</span>', o.isB && o.reg > o.p && `<span class="dpill">${nf.format(o.reg - o.p)} pavos de descuento</span>`].filter(Boolean).join('');
+  const typeLn = o.isB ? '' : `${o.m.s ? `<span class="ser">${esc(o.m.s)}</span>` : ''}<span class="typ">${esc(o.m.k === 'track' ? 'Pista de improvisación' : (o.m.tl || catLabel(o.m.c)))}</span>`;
+  const desc = !o.isB ? [o.m.d, o.m.intro && o.m.intro.replace(/^introducido en:\s*/i, 'Se introduce en '), o.m.set && `Parte del set ${o.m.set}.`].filter(Boolean) : [];
+  const outTxt = o.out && o.out.getFullYear() < 9000 ? `Puedes comprar este objeto hasta el ${fmtDT(o.out)} (hora de España).` : '';
+  const seen = o.hk ? (o.isNew ? 'Primera vez en la tienda' : o.cont ? 'Ya estaba ayer en la tienda' : `Última vez en tienda: ${fmtDay(o.last)} · hace ${plural(o.away, 'día', 'días')}`) : '';
+  openSheet(`<div class="pg" style="--c1:${c1};--c3:${c3}${sec ? `;--pbg:url('${esc(sec.bg)}')` : ''}">
+<div class="pgbar"><button class="back" data-close>‹ <span>Tienda</span></button></div>
+<div class="pgh">${tags ? `<div class="tgs static">${tags}</div>` : ''}${typeLn ? `<div class="typeln">${typeLn}</div>` : ''}
+<h1 class="pgt">${esc(o.name)}</h1>${o.isB ? '<p class="pgsub">Precio de los objetos incluidos:</p>' : ''}${bigPrice(o)}</div>
+${hasVid ? '<div class="mtabs"><button class="on" data-mt="v">Vídeo</button><button data-mt="i">Imágenes</button></div>' : ''}
+${hasVid ? stageHTML('stv', vids, 'v') : ''}${stageHTML('sti', gal, hasVid ? 'i' : 'iv')}
+<div class="pgbody">
+${o.m.k === 'track' && !o.isB ? `<div class="tinfo"><span>Pista de improvisación</span>${o.m.yr ? `<span>${esc(o.m.yr)}</span>` : ''}${o.m.dur ? `<span>${fmtDur(o.m.dur)}</span>` : ''}</div><p class="dtxt">${esc(o.m.art)}${o.m.d && o.m.d !== o.m.art ? '' : ''}</p>` : ''}
+${desc.map(t => `<p class="dtxt">${esc(t)}</p>`).join('')}
+${outTxt ? `<p class="fine">${esc(outTxt)}</p>` : ''}
+${bigPrice(o)}
+<a class="buyb" href="https://www.fortnite.com/item-shop?lang=es-ES" target="_blank" rel="noopener" data-buy="${esc(o.name)}">Comprar en Fortnite</a>
+${parent ? `<p class="partof">Forma parte de <b>${esc(parent.name)}</b></p><button class="verb" data-goto="${esc(parent.key)}">Ver oferta</button>` : ''}
 ${actionsHTML(o.id)}
-<div class="two"><a class="wide buy" href="https://www.fortnite.com/item-shop?lang=es-ES" target="_blank" rel="noopener" data-buy="${esc(o.name)}">Comprar en Fortnite</a><button class="wide ghost" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? '✓ Calculadora' : '+ Calculadora'}</button></div>
-${mediaHTML(o.isB ? null : o.m, [])}
-<div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
-${o.items.length > 1 ? `<div class="h3">Incluye ${o.items.length} objetos</div><div class="mini">${o.items.map(it => itemCard(it)).join('')}</div>` : ''}
-${o.hk ? `<div class="h3">Historial en la tienda</div>${histHTML(o.items.find(x => x.h && x.h.length)?.h)}` : ''}
+<button class="wide ghost" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? '✓ Calculadora' : '+ Calculadora'}</button>
+${seen ? `<p class="seen">${esc(seen)}</p>` : ''}
+${o.isB ? `<h3 class="inc">Incluido en la oferta</h3><div class="incg">${o.items.map(it => `<button class="inct" data-incl="${esc(it.id)}" style="--c1:${c1};--c3:${c3}"><img src="${esc(it.imgL || it.img)}" alt="" loading="lazy"><span class="it">${esc(it.k === 'track' ? 'Pista de improvisación' : (it.tl || catLabel(it.c)))}</span><b>${esc(it.n)}</b></button>`).join('')}</div>` : ''}
+${o.hk ? `<h3 class="inc">Historial en la tienda</h3>${histHTML(o.items.find(x => x.h && x.h.length)?.h)}` : ''}
 ${o.m.v && !o.isB ? stylesHTML(o.m.v) : ''}
-</div>`);
+</div></div>`, 'page');
   S.sheetItems = new Map(o.items.map(x => [x.id, x]));
-  bindSlides();
+  S.stageCaps = { stv: vids.map(v => v.n), sti: gal.map(g => g.n) };
+  bindStages();
 }
+function bindStages() {
+  $$('.sheet .stage').forEach(st => {
+    const sl = st.querySelector('.slides');
+    let t;
+    sl.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => stageGo(st, Math.round(sl.scrollLeft / sl.clientWidth), false), 120); }, { passive: true });
+    stageGo(st, 0, false);
+  });
+}
+function stageGo(st, k, scroll = true) {
+  const sl = st.querySelector('.slides'), sls = [...sl.children];
+  k = Math.max(0, Math.min(sls.length - 1, k));
+  if (scroll) sl.scrollTo({ left: k * sl.clientWidth, behavior: 'smooth' });
+  st.querySelectorAll('.dots i').forEach((d, x) => d.classList.toggle('on', x === k));
+  const cap = st.querySelector('.cap'); if (cap) cap.textContent = S.stageCaps?.[st.id]?.[k] ?? cap.textContent;
+  if (st.dataset.mode !== 'v' || st.hidden) return;
+  sls.forEach((s, x) => { const f = s.querySelector('iframe'); if (x !== k && f) f.remove(); });
+  const cur = sls[k];
+  if (cur?.dataset.yt && !cur.querySelector('iframe')) {
+    const id = encodeURIComponent(cur.dataset.yt);
+    cur.insertAdjacentHTML('beforeend', `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&playsinline=1&rel=0&modestbranding=1&enablejsapi=1" title="Vídeo" allow="autoplay; encrypted-media; picture-in-picture" frameborder="0"></iframe>`);
+    st.dataset.muted = '1'; st.dataset.paused = ''; const mb = st.querySelector('[data-vmute]'); if (mb) mb.textContent = '🔇'; const pb = st.querySelector('[data-vplay]'); if (pb) pb.textContent = '❚❚';
+  }
+}
+function ytCmd(st, func) { const f = st.querySelector('iframe'); if (f) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); }
 function galleryList(it, extra = []) {
   const seen = new Set(), out = [];
   const add = (l, u) => { if (u && !seen.has(u)) { seen.add(u); out.push([l, u]); } };
@@ -819,7 +907,7 @@ function renderDrops() {
   $('#drops').innerHTML = `
 <div class="panel"><h2>Drops y recompensas</h2>${S.drops == null ? '<p>Cargando…</p>' : ds.length ? `<div class="drops">${ds.map(dropCard).join('')}</div>` : '<p>Ahora mismo no hay ningún Twitch Drop, código ni recompensa gratuita confirmada en vigor.</p>'}
 </div>
-<div class="panel"><h2>Gratis en la tienda hoy</h2>${free.length ? `<p>${plural(free.length, 'artículo gratuito', 'artículos gratuitos')} ahora mismo. Se reclaman desde la tienda del juego.</p><div class="grid" style="margin-top:12px">${free.map(o => cardHTML(o)).join('')}</div>` : '<p>Hoy no hay ningún artículo gratuito en la tienda. Esta sección se actualiza sola en cada rotación.</p>'}</div>
+<div class="panel"><h2>Gratis en la tienda hoy</h2>${free.length ? `<p>${plural(free.length, 'artículo gratuito', 'artículos gratuitos')} ahora mismo. Se reclaman desde la tienda del juego.</p><div class="sgrid flat" style="margin-top:12px">${free.map(tileHTML).join('')}</div>` : '<p>Hoy no hay ningún artículo gratuito en la tienda. Esta sección se actualiza sola en cada rotación.</p>'}</div>
 <div class="panel"><h2>Recompensas en noticias oficiales</h2>${newsHits.length ? `<div class="news" style="margin-top:12px">${newsHits.map(newsCard).join('')}</div>` : '<p>Las noticias oficiales del juego no anuncian ahora mismo recompensas, misiones especiales ni eventos con premio.</p>'}</div>
 <div class="panel"><h2>Reclamar y vincular</h2><div class="links" style="margin-top:12px">${links.map(([i, t, d, u]) => `<a class="lk" href="${u}" target="_blank" rel="noopener"><span class="ic"><svg><use href="#${i}"/></svg></span><span><b>${t}</b><span>${d}</span></span></a>`).join('')}</div>
 </div>`;
@@ -1063,7 +1151,18 @@ document.addEventListener('click', async e => {
   const fav = t.closest('[data-fav]');
   if (fav) { e.stopPropagation(); const on = toggleFlag(fav.dataset.fav, 'f'); fav.classList.toggle('on', on); fav.classList.remove('pop'); void fav.offsetWidth; fav.classList.add('pop'); return; }
   const buy = t.closest('[data-buy]'); if (buy) { try { navigator.clipboard.writeText(buy.dataset.buy).then(() => toast('Nombre copiado para buscarlo')).catch(() => { }); } catch { } return; }
-  const sn = t.closest('[data-sl]'); if (sn) { const sl = $('.sheet .slides'); sl.scrollBy({ left: sl.clientWidth * +sn.dataset.sl, behavior: 'smooth' }); return; }
+  const sn = t.closest('[data-sl]');
+  if (sn) { const st = sn.closest('.stage'); if (st) { const sl = st.querySelector('.slides'); stageGo(st, Math.round(sl.scrollLeft / sl.clientWidth) + +sn.dataset.sl); } else { const sl = $('.sheet .slides'); sl.scrollBy({ left: sl.clientWidth * +sn.dataset.sl, behavior: 'smooth' }); } return; }
+  const mt = t.closest('[data-mt]');
+  if (mt) { $$('.sheet [data-mt]').forEach(b => b.classList.toggle('on', b === mt)); const v = $('#stv'), im = $('#sti'); const showV = mt.dataset.mt === 'v'; if (v) { v.hidden = !showV; if (!showV) v.querySelectorAll('iframe').forEach(f => f.remove()); else stageGo(v, Math.round(v.querySelector('.slides').scrollLeft / v.querySelector('.slides').clientWidth), false); } if (im) im.hidden = showV; return; }
+  const vm = t.closest('[data-vmute]'); if (vm) { const st = vm.closest('.stage'); const m = st.dataset.muted === '1'; ytCmd(st, m ? 'unMute' : 'mute'); st.dataset.muted = m ? '' : '1'; vm.textContent = m ? '🔊' : '🔇'; return; }
+  const vp = t.closest('[data-vplay]'); if (vp) { const st = vp.closest('.stage'); const p = st.dataset.paused === '1'; ytCmd(st, p ? 'playVideo' : 'pauseVideo'); st.dataset.paused = p ? '' : '1'; vp.textContent = p ? '❚❚' : '▶'; return; }
+  const wq = t.closest('[data-wishq]'); if (wq) { e.stopPropagation(); const on = toggleFlag(wq.dataset.wishq, 'w'); $$(`[data-wishq="${CSS.escape(wq.dataset.wishq)}"]`).forEach(b => b.classList.toggle('on', on)); return; }
+  const inc = t.closest('[data-incl]'); if (inc) { const it = findItem(inc.dataset.incl); if (it) openItem(it); return; }
+  if (t.closest('[data-alltracks]')) { S.allTracks = true; const y = scrollY; renderShop(); scrollTo(0, y); return; }
+  if (t.closest('#snav .snb, #snav .snh')) { $('#snav').classList.toggle('open'); return; }
+  const ct2 = t.closest('[data-cat-t]'); if (ct2) { ct2.parentNode.classList.toggle('open'); return; }
+  const go2 = t.closest('[data-go]'); if (go2) { $('#snav').classList.remove('open'); document.getElementById(go2.dataset.go)?.scrollIntoView({ behavior: 'smooth' }); return; }
   const vd = t.closest('[data-vid]');
   if (vd) { vd.outerHTML = `<div class="vidf"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(vd.dataset.vid)}?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Vídeo del cosmético" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; return; }
   const fl = t.closest('[data-flag]'); if (fl) { toggleFlag(fl.dataset.id, fl.dataset.flag); return; }
@@ -1104,12 +1203,14 @@ document.addEventListener('click', async e => {
   if (t.closest('[data-backup]')) { try { await navigator.clipboard.writeText(JSON.stringify({ fnhub: 1, col })); toast('Copia copiada al portapapeles'); } catch { $('#restore').value = JSON.stringify({ fnhub: 1, col }); toast('Cópiala desde el cuadro de texto'); } return; }
   if (t.closest('[data-restore]')) { try { const j = JSON.parse($('#restore').value); if (!j.col) throw 0; col = { ...col, ...j.col }; saveCol(); toast('Colección restaurada'); renderSettings(); badgeNav(); } catch { toast('El texto no es una copia válida'); } return; }
   if (t.closest('[data-clear]')) { await IDB.clear(); LS.del('snaps'); S.cat = null; S.news = null; S.leaks = null; toast('Caché borrada'); loadShop(); return; }
+  const tl = t.closest('.tile[data-o]'); if (tl) { const o = S.offerById.get(tl.dataset.o); if (o) openOffer(o); return; }
   const c = t.closest('.card[data-o], .card[data-i]');
   if (c && !c.classList.contains('hero')) {
     if (c.dataset.o) { const o = S.offerById.get(c.dataset.o); if (o) openOffer(o); }
     else { const it = findItem(c.dataset.i) || S.leakMap?.get(c.dataset.i); if (it) openItem(it); else { const s = col[c.dataset.i]; if (s || c.closest('.sheet')) openItem({ id: c.dataset.i, n: s?.n || c.querySelector('h3').textContent, img: c.querySelector('img').src, imgL: c.querySelector('img').src, tl: s?.t || '', th: s?.th || 'common', c: s?.c || '', h: null }); } }
   }
 });
+document.addEventListener('pointerdown', e => { const sn = $('#snav'); if (sn?.classList.contains('open') && !e.target.closest('#snav')) sn.classList.remove('open'); }, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeSheet();
   if ($('.sheet .slides') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const sl = $('.sheet .slides'); sl.scrollBy({ left: sl.clientWidth * (e.key === 'ArrowRight' ? 1 : -1), behavior: 'smooth' }); }
