@@ -186,7 +186,11 @@ try {
         if (list.length) { const x = list.find(c => c.type?.value === 'outfit') || list[0]; out[d.id] = { img: x.images?.featured || x.images?.icon || '', icon: x.images?.icon || '', name: x.name, id: x.id }; console.log('Drop ' + d.id + ' → ' + x.name + ' (' + x.id + ') ' + (list.length > 1 ? '[' + list.map(c => c.name).slice(0, 5).join(', ') + ']' : '')); break; }
       } catch { }
     }
-    if (!out[d.id]) console.log('Drop ' + d.id + ' sin imagen en Fortnite-API');
+    if (!out[d.id]) {
+      console.log('Drop ' + d.id + ' sin imagen exacta');
+      try { const r = await fetch(`${API}/v2/cosmetics/br/search/all?name=Jonesy&matchMethod=contains&searchLanguage=en&language=en`); const j = await r.json(); console.log('Jonesys: ' + (j.data || []).filter(c => /gold|oro/i.test(c.name + ' ' + (c.description || ''))).map(c => c.name + ' [' + c.id + ' ' + c.added?.slice(0, 10) + ']').join(' | ')); } catch { }
+      try { const r = await fetch(`${API}/v2/cosmetics/new?language=en`); const j = await r.json(); console.log('Nuevos con oro/gold: ' + (j.data?.items?.br || []).filter(c => /gold|jonesy/i.test(c.name)).map(c => c.name + ' [' + c.id + ']').join(' | ')); } catch { }
+    }
   }
   await writeFile('data/drops-img.json', JSON.stringify(out));
 } catch (e) { console.log('Imágenes de drops: ' + e.message); }
