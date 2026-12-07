@@ -818,3 +818,8 @@ body:not(.has-secbg) #secbg{opacity:0}
 .colsrc{padding:8px 12px 8px 0;margin:2px 0 -6px}
 .bphero h2{font-size:clamp(28px,7.6vw,46px)}
 .bphero h2,.stitle,.pgt,.dtitle,.colt h3,.bpsh h3,.vh h1{text-wrap:balance}
+
+/* estilos del pase con su imagen real */
+.bpt.vtr img{object-fit:cover;object-position:center 20%;padding:0}
+.bpt.vtr::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.55));pointer-events:none}
+.bpt.vtr .bpn,.bpt.vtr .bpc,.bpt.vtr .bpf{z-index:2}
