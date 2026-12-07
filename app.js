@@ -671,11 +671,10 @@ function stageHTML(id, slides, mode, hidden) {
   if (!slides.length) return '';
   return `<div class="stage" id="${id}" data-mode="${mode}"${hidden ? ' hidden' : ''}>
 <div class="slides">${slides.map((x, k) => `<div class="slide" data-k="${k}"${x.vid ? ` data-yt="${esc(x.vid)}"` : ''}><img class="sart${x.vid ? ' cover' : ''}" src="${esc(x.img)}" alt="" ${k ? 'loading="lazy"' : ''} onerror="this.style.opacity=0"></div>`).join('')}</div>
-${mode === 'v' ? '<div class="vctl"><button data-vplay aria-label="Pausa">❚❚</button><button data-vmute aria-label="Sonido">🔇</button></div>' : ''}
 ${slides.length > 1 ? `<button class="sl-nav prev" data-sl="-1" aria-label="Anterior">‹</button><button class="sl-nav next" data-sl="1" aria-label="Siguiente">›</button>` : ''}
-<p class="cap">${esc(slides[0].n || '')}</p>
-${slides.length > 1 && slides.length <= 12 ? `<div class="dots">${slides.map((_, k) => `<i${k ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
-</div>${mode === 'i' && slides.length > 1 ? `<div class="thumbs" data-for="${id}">${slides.map((x, k) => `<button class="thb${k ? '' : ' on'}" data-th="${k}" aria-label="${esc(x.n || 'Imagen ' + (k + 1))}"><img src="${esc(x.img)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
+${mode === 'v' ? '' : `<p class="cap">${esc(slides[0].n || '')}</p>`}
+${mode !== 'v' && slides.length > 1 && slides.length <= 12 ? `<div class="dots">${slides.map((_, k) => `<i${k ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}
+</div>${mode === 'v' ? `<p class="vcap" data-for="${id}"${hidden ? ' hidden' : ''}>${esc(slides[0].n || '')}${slides.length > 1 ? ` <span>1/${slides.length}</span>` : ''}</p>` : ''}${mode === 'i' && slides.length > 1 ? `<div class="thumbs" data-for="${id}">${slides.map((x, k) => `<button class="thb${k ? '' : ' on'}" data-th="${k}" aria-label="${esc(x.n || 'Imagen ' + (k + 1))}"><img src="${esc(x.img)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
 }
 function openOffer(o) {
   S.cur = { type: 'o', key: o.key };
@@ -698,7 +697,7 @@ function openOffer(o) {
   const outTxt = o.out && o.out.getFullYear() < 9000 ? `Puedes comprar este objeto hasta el ${fmtDT(o.out)} (hora de España).` : '';
   const seen = o.hk ? (o.isNew ? 'Primera vez en la tienda' : o.cont ? 'Ya estaba ayer en la tienda' : `Última vez en tienda: ${fmtDay(o.last)} · hace ${plural(o.away, 'día', 'días')}`) : '';
   openSheet(`<div class="pg" style="--c1:${c1};--c3:${c3}${sec ? `;--pbg:url('${esc(sec.bg)}')` : ''}">
-<div class="pgbar"><button class="back" data-close>‹ <span>Tienda</span></button></div>
+<div class="pgbar"><button class="back" data-close aria-label="Volver a la tienda">‹ <span>Tienda</span></button><b class="pgbt">${esc(o.name)}</b></div>
 <div class="pgh">${tags ? `<div class="tgs static">${tags}</div>` : ''}${typeLn ? `<div class="typeln">${typeLn}</div>` : ''}
 <h1 class="pgt">${esc(o.name)}</h1>${o.isB ? '<p class="pgsub">Precio de los objetos incluidos:</p>' : ''}${bigPrice(o)}</div>
 ${hasVid ? '<div class="mtabs"><button class="on" data-mt="i">Imágenes</button><button data-mt="v">Vídeo</button></div>' : ''}
@@ -720,6 +719,8 @@ ${o.m.v && !o.isB ? stylesHTML(o.m.v) : ''}
   S.sheetItems = new Map(o.items.map(x => [x.id, x]));
   S.stageCaps = { stv: vids.map(v => v.n), sti: gal.map(g => g.n) };
   bindStages();
+  const box = $('.sheet .box'), bar = $('.sheet .pgbar');
+  if (box && bar) { let on = false; box.addEventListener('scroll', () => { const v = box.scrollTop > 60; if (v !== on) { on = v; bar.classList.toggle('sc', v); } }, { passive: true }); }
 }
 function bindStages() {
   $$('.sheet .stage').forEach(st => {
@@ -738,13 +739,13 @@ function stageGo(st, k, scroll = true) {
   const tb = $(`.sheet .thumbs[data-for="${st.id}"]`);
   if (tb) { tb.querySelectorAll('.thb').forEach((b, x) => b.classList.toggle('on', x === k)); const b = tb.children[k]; if (b) tb.scrollTo({ left: b.offsetLeft - tb.clientWidth / 2 + b.clientWidth / 2, behavior: 'smooth' }); }
   const cap = st.querySelector('.cap'); if (cap) cap.textContent = S.stageCaps?.[st.id]?.[k] ?? cap.textContent;
+  const vc = $(`.sheet .vcap[data-for="${st.id}"]`); if (vc) vc.innerHTML = esc(S.stageCaps?.[st.id]?.[k] || '') + (sls.length > 1 ? ` <span>${k + 1}/${sls.length}</span>` : '');
   if (st.dataset.mode !== 'v' || st.hidden) return;
   sls.forEach((s, x) => { const f = s.querySelector('iframe'); if (x !== k && f) f.remove(); });
   const cur = sls[k];
   if (cur?.dataset.yt && !cur.querySelector('iframe')) {
     const id = encodeURIComponent(cur.dataset.yt);
-    cur.insertAdjacentHTML('beforeend', `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&playsinline=1&rel=0&modestbranding=1&enablejsapi=1" title="Vídeo" allow="autoplay; encrypted-media; picture-in-picture" frameborder="0"></iframe>`);
-    st.dataset.muted = '1'; st.dataset.paused = ''; const mb = st.querySelector('[data-vmute]'); if (mb) mb.textContent = '🔇'; const pb = st.querySelector('[data-vplay]'); if (pb) pb.textContent = '❚❚';
+    cur.insertAdjacentHTML('beforeend', `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&fs=1" title="Vídeo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen frameborder="0"></iframe>`);
   }
 }
 function ytCmd(st, func) { const f = st.querySelector('iframe'); if (f) f.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*'); }
@@ -1295,7 +1296,7 @@ document.addEventListener('click', async e => {
   if (sn) { const st = sn.closest('.stage'); if (st) { const sl = st.querySelector('.slides'); stageGo(st, Math.round(sl.scrollLeft / sl.clientWidth) + +sn.dataset.sl); } else { const sl = $('.sheet .slides'); sl.scrollBy({ left: sl.clientWidth * +sn.dataset.sl, behavior: 'smooth' }); } return; }
   const th = t.closest('[data-th]'); if (th) { const st = document.getElementById(th.parentNode.dataset.for); if (st) stageGo(st, +th.dataset.th); return; }
   const mt = t.closest('[data-mt]');
-  if (mt) { $$('.sheet [data-mt]').forEach(b => b.classList.toggle('on', b === mt)); const v = $('#stv'), im = $('#sti'); const showV = mt.dataset.mt === 'v'; if (v) { v.hidden = !showV; if (!showV) v.querySelectorAll('iframe').forEach(f => f.remove()); else stageGo(v, Math.round(v.querySelector('.slides').scrollLeft / v.querySelector('.slides').clientWidth), false); } if (im) { im.hidden = showV; const tb = $('.sheet .thumbs[data-for="sti"]'); if (tb) tb.hidden = showV; } return; }
+  if (mt) { $$('.sheet [data-mt]').forEach(b => b.classList.toggle('on', b === mt)); const v = $('#stv'), im = $('#sti'); const showV = mt.dataset.mt === 'v'; if (v) { v.hidden = !showV; const vc = $('.sheet .vcap[data-for="stv"]'); if (vc) vc.hidden = !showV; if (!showV) v.querySelectorAll('iframe').forEach(f => f.remove()); else stageGo(v, Math.round(v.querySelector('.slides').scrollLeft / v.querySelector('.slides').clientWidth), false); } if (im) { im.hidden = showV; const tb = $('.sheet .thumbs[data-for="sti"]'); if (tb) tb.hidden = showV; } return; }
   const vm = t.closest('[data-vmute]'); if (vm) { const st = vm.closest('.stage'); const m = st.dataset.muted === '1'; ytCmd(st, m ? 'unMute' : 'mute'); st.dataset.muted = m ? '' : '1'; vm.textContent = m ? '🔊' : '🔇'; return; }
   const vp = t.closest('[data-vplay]'); if (vp) { const st = vp.closest('.stage'); const p = st.dataset.paused === '1'; ytCmd(st, p ? 'playVideo' : 'pauseVideo'); st.dataset.paused = p ? '' : '1'; vp.textContent = p ? '❚❚' : '▶'; return; }
   const wq = t.closest('[data-wishq]'); if (wq) { e.stopPropagation(); const on = toggleFlag(wq.dataset.wishq, 'w'); $$(`[data-wishq="${CSS.escape(wq.dataset.wishq)}"]`).forEach(b => b.classList.toggle('on', on)); return; }
@@ -1393,7 +1394,7 @@ addEventListener('online', () => { lastCheck = 0; maybeRefresh(); });
   let last = 0;
   const loop = t => {
     requestAnimationFrame(loop);
-    if (document.hidden || scrolling || t - last < 40) return; last = t;
+    if (document.hidden || scrolling || t - last < 40 || $('#layer').firstElementChild) return; last = t;
     cx.clearRect(0, 0, W, H);
     for (const p of ps) {
       p.y -= p.v; p.d += .01; p.x += Math.sin(p.d) * .2;
