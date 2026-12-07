@@ -453,14 +453,10 @@ function openSheet(html, cls = '') {
   sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('[data-close]')) closeSheet(); });
   observeCards(sh);
   // deslizar hacia abajo para cerrar
-  const box = $('.box', sh); let y0 = null;
-  box.addEventListener('touchstart', e => { y0 = box.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
-  box.addEventListener('touchmove', e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0; if (dy > 0) box.style.transform = `translateY(${dy}px)`; }, { passive: true });
+  const box = $('.box', sh); let y0 = null, x0 = 0;
+  box.addEventListener('touchstart', e => { y0 = box.scrollTop <= 0 && !e.target.closest('.slides') ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchmove', e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0); if (dx > dy) return; if (dy > 0) box.style.transform = `translateY(${dy}px)`; }, { passive: true });
   box.addEventListener('touchend', e => { if (y0 == null) return; const dy = e.changedTouches[0].clientY - y0; box.style.transform = ''; if (dy > 120) closeSheet(); y0 = null; });
-}
-function openLightbox(src) {
-  $('.lb')?.remove();
-  document.body.insertAdjacentHTML('beforeend', `<div class="lb" role="dialog" aria-label="Imagen ampliada"><button class="icon-btn" data-lbclose aria-label="Cerrar"><svg><use href="#i-close"/></svg></button><div class="lbs"><img src="${esc(src)}" alt=""></div></div>`);
 }
 function closeSheet() { $('#layer').innerHTML = ''; document.body.style.overflow = ''; }
 const grab = '<div class="grab"><span></span><button class="icon-btn" data-close aria-label="Cerrar"><svg><use href="#i-close"/></svg></button></div>';
@@ -493,21 +489,22 @@ function openOffer(o) {
   const c1 = hex(o.colors?.color1), c3 = hex(o.colors?.color3);
   const st = RARITY_THEME[o.th] && c1 ? ` style="--a:${c1};--b:${c3 || '#0b0b1a'}"` : '';
   openSheet(`${grab}
-<div class="hero card t-${o.th} on"${st}><div class="fx"></div><div class="fx2"></div><img class="art" src="${esc(o.img)}" alt=""><div class="shine"></div></div>
+${heroHTML(o.th, st, (() => { const g = galleryList(o.isB ? null : o.m, o.gal); return g.length ? g : [['', o.img]]; })())}
 <div class="pad">
 <div class="badges" style="position:static;margin-bottom:8px">${badges(o)}${isCollab(o.th) ? `<span class="bd">${esc(THEMES[o.th])}</span>` : ''}</div>
 <h2 class="dtitle">${esc(o.name)}</h2><p class="dsub">${esc(o.tl)}${o.rl ? ' · ' + esc(o.rl) : ''}</p>
 ${o.hk ? `<p class="seen">${o.isNew ? '<b>Primera vez en la tienda</b>' : o.cont ? 'Ya estaba ayer en la tienda' : `Última vez en tienda: <b>${esc(fmtDay(o.last))}</b> · hace ${plural(o.away, 'día', 'días')}`}</p>` : ''}
 ${!o.isB && o.m.d ? `<p class="desc">${esc(o.m.d)}</p>` : ''}
 ${actionsHTML(o.id)}
-<button class="wide" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? 'Quitar de la calculadora' : 'Añadir a la calculadora'}</button>
-${mediaHTML(o.isB ? null : o.m, galleryList(o.isB ? null : o.m, o.gal))}
+<div class="two"><button class="wide" data-calc="${esc(o.key)}">${S.calcSel?.includes(o.key) ? 'Quitar de la calculadora' : 'A la calculadora'}</button><button class="wide ghost" data-shareo="${esc(o.key)}">Compartir</button></div>
+${mediaHTML(o.isB ? null : o.m, [])}
 <div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
 ${o.items.length > 1 ? `<div class="h3">Incluye ${o.items.length} objetos</div><div class="mini">${o.items.map(it => itemCard(it)).join('')}</div>` : ''}
 ${o.hk ? `<div class="h3">Historial en la tienda</div>${histHTML(o.items.find(x => x.h && x.h.length)?.h)}` : ''}
 ${o.m.v && !o.isB ? stylesHTML(o.m.v) : ''}
 </div>`);
   S.sheetItems = new Map(o.items.map(x => [x.id, x]));
+  bindSlides();
 }
 function galleryList(it, extra = []) {
   const seen = new Set(), out = [];
@@ -521,9 +518,19 @@ function galleryList(it, extra = []) {
   }
   return out;
 }
+function heroHTML(th, style, gal) {
+  const multi = gal.length > 1;
+  return `<div class="hero card t-${th} on"${style}><div class="fx"></div><div class="fx2"></div>
+<div class="slides">${gal.map(([l, u], i) => `<div class="slide"><img class="sart" src="${esc(u)}" alt="" ${i ? 'loading="lazy"' : ''} onerror="this.parentNode.remove()">${multi ? `<span class="slab">${esc(l)}</span>` : ''}</div>`).join('')}</div>
+<div class="shine"></div>
+${multi ? `<button class="sl-nav prev" data-sl="-1" aria-label="Imagen anterior">‹</button><button class="sl-nav next" data-sl="1" aria-label="Imagen siguiente">›</button><div class="dots">${gal.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}</div>`;
+}
+function bindSlides() {
+  const sl = $('.sheet .slides'); if (!sl) return;
+  sl.addEventListener('scroll', () => { const i = Math.round(sl.scrollLeft / sl.clientWidth); $$('.sheet .dots i').forEach((d, k) => d.classList.toggle('on', k === i)); }, { passive: true });
+}
 function mediaHTML(it, gal) {
   let h = '';
-  if (gal.length > 1) h += `<div class="h3">Imágenes</div><div class="gal">${gal.map(([l, u], i) => `<button class="gi${i ? '' : ' on'}" data-gal="${esc(u)}"><img src="${esc(u)}" alt="" loading="lazy"><span>${esc(l)}</span></button>`).join('')}</div>`;
   if (it && it.vid) h += `<div class="h3">Vídeo oficial</div><button class="vid" data-vid="${esc(it.vid)}" aria-label="Reproducir vídeo"><img src="https://i.ytimg.com/vi/${encodeURIComponent(it.vid)}/hqdefault.jpg" alt="" loading="lazy"><span class="pl">▶</span></button>`;
   return h;
 }
@@ -551,7 +558,7 @@ function openItem(it) {
   const lp = prices[it.id] ?? col[it.id]?.p;
   if (!inShop && lp != null) rows.push(['Último precio visto', price(lp)]);
   openSheet(`${grab}
-<div class="hero card t-${it.th} on"><div class="fx"></div><div class="fx2"></div><img class="art" src="${esc(it.imgL || it.img)}" alt=""><div class="shine"></div></div>
+${heroHTML(it.th, '', (() => { const g = galleryList(it); return g.length ? g : [['', it.imgL || it.img]]; })())}
 <div class="pad">
 <div class="badges" style="position:static;margin-bottom:8px">${inShop ? '<span class="bd shop">En la tienda hoy</span>' : ''}${isCollab(it.th) ? `<span class="bd">${esc(THEMES[it.th])}</span>` : ''}</div>
 <h2 class="dtitle">${esc(it.n)}</h2><p class="dsub">${esc(it.tl || catLabel(it.c))}${(it.s || it.rl) ? ' · ' + esc(it.s || it.rl) : ''}</p>
@@ -559,12 +566,13 @@ ${!inShop && h.length ? `<p class="seen">${prior.length ? `Última vez en tienda
 ${it.d ? `<p class="desc">${esc(it.d)}</p>` : ''}
 ${actionsHTML(it.id)}
 ${inShop ? `<button class="wide ghost" data-goto="${esc(inShop.key)}">Ver en la tienda</button>` : ''}
-${mediaHTML(it, galleryList(it))}
+${mediaHTML(it, [])}
 <div class="kv">${rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join('')}</div>
 <div class="h3">Historial en la tienda</div>${histHTML(h)}
 ${it.v ? stylesHTML(it.v) : ''}
 </div>`);
   S.sheetItems = new Map([[it.id, it]]);
+  bindSlides();
   if (it.k === 'br' && !it.v && !it.vTried && it.id) {
     it.vTried = true;
     getJSON(`${API}/v2/cosmetics/br/${encodeURIComponent(it.id)}?language=es`, { tries: 1, timeout: 12000 }).then(j => {
@@ -654,6 +662,20 @@ function renderFavs() {
 <div style="text-align:right"><p style="margin:0">${plural(ids.length, 'artículo', 'artículos')}${unk ? ` · ${unk} sin precio conocido` : ''}</p>
 ${inShop ? `<p style="margin:4px 0 0;color:var(--green);font-weight:700">${inShop} en la tienda hoy · ${nf.format(shopCost)} paVos</p>` : ''}</div></div>
 <button class="wide ghost" data-goto-view="calculadora" style="margin-top:10px">Abrir la calculadora</button></div>`;
+  }
+  if (f === 'o' && ids.length) {
+    let tot = 0, known = 0; const byCat = {};
+    for (const id of ids) {
+      const p = S.offers.find(o => o.id === id)?.p ?? prices[id] ?? col[id].p;
+      const c = col[id].c || findItem(id)?.c || 'otros';
+      byCat[c] = byCat[c] || { n: 0, v: 0 }; byCat[c].n++;
+      if (typeof p === 'number') { tot += p; known++; byCat[c].v += p; }
+    }
+    const cats = Object.entries(byCat).sort((a, b) => b[1].v - a[1].v || b[1].n - a[1].n);
+    head = `<div class="panel"><div class="total"><div><p style="margin:0">Valor de tu taquilla</p><div class="big">${vb}${nf.format(tot)}</div></div>
+<div style="text-align:right"><p style="margin:0">${plural(ids.length, 'cosmético', 'cosméticos')}</p><p style="margin:4px 0 0">${known === ids.length ? 'Todos con precio' : `${nf.format(ids.length - known)} sin precio conocido`}</p></div></div>
+<div class="rows" style="margin-top:12px">${cats.map(([c, v]) => `<div class="row"><div class="tx"><b>${esc(catLabel(c))}</b><small>${plural(v.n, 'objeto', 'objetos')}</small></div><span class="pr">${v.v ? vb + nf.format(v.v) : '—'}</span></div>`).join('')}</div>
+<p class="note">Suma el precio con el que la app ha visto cada cosmético en la tienda. Los que no han coincidido con la tienda desde que usas la app cuentan como «sin precio».</p></div>`;
   }
   if (!ids.length) {
     $('#favs').innerHTML = head + `<div class="empty"><b>${{ w: 'Tu lista de deseos está vacía', f: 'Sin favoritos', o: 'Nada marcado todavía' }[f]}</b>Abre cualquier cosmético de la tienda o del catálogo y pulsa ${{ w: '«Lo quiero»', f: 'el corazón', o: '«Ya lo tengo»' }[f]}.</div>`;
@@ -964,6 +986,116 @@ ${perm === 'granted' ? '<p style="color:var(--green);font-weight:700;margin-top:
   if (ios && !standalone && location.hash === '#ajustes' && S.wantInstall) $('#install').scrollIntoView();
 }
 
+/* precios vistos en el historial de tiendas guardado por la app */
+async function loadHistoryPrices() {
+  try {
+    const idx = await getJSON('data/history/index.json?t=' + utcDay(Date.now()), { tries: 1 });
+    const done = new Set(LS.get('pricedDays', []));
+    for (const { d } of (idx.days || []).filter(x => !done.has(x.d)).slice(0, 60)) {
+      try {
+        const j = await getJSON(`data/history/${d}.json`, { tries: 1 });
+        for (const o of j.offers || []) { if (prices[o.id] == null) prices[o.id] = o.p; if (o.items && o.items.length === 1 && prices[o.items[0]] == null) prices[o.items[0]] = o.p; }
+        done.add(d);
+      } catch { }
+    }
+    LS.set('prices', prices); LS.set('pricedDays', [...done].slice(-400));
+  } catch { }
+}
+/* ================= compartir imagen ================= */
+function themeColors(th, colors) {
+  const c1 = hex(colors?.color1), c3 = hex(colors?.color3) || hex(colors?.color2);
+  if (RARITY_THEME[th] && c1) return [c1, c3 || '#0b0b1a'];
+  const el = document.createElement('div'); el.className = 't-' + th; el.style.display = 'none'; document.body.appendChild(el);
+  const cs = getComputedStyle(el), r = [cs.getPropertyValue('--a').trim() || '#2a2f45', cs.getPropertyValue('--b').trim() || '#0d1020'];
+  el.remove(); return r;
+}
+function loadImg(src, cors = true) {
+  return new Promise(res => {
+    if (!src) return res(null);
+    const im = new Image(); if (cors) im.crossOrigin = 'anonymous';
+    const t = setTimeout(() => res(null), 8000);
+    im.onload = () => { clearTimeout(t); res(im); }; im.onerror = () => { clearTimeout(t); res(null); };
+    im.src = src;
+  });
+}
+function rr(cx, x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
+function wrapText(cx, txt, maxW, maxLines) {
+  const words = String(txt).split(/\s+/), lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (cx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { lines.length = maxLines; let l = lines[maxLines - 1]; while (cx.measureText(l + '…').width > maxW && l.length) l = l.slice(0, -1); lines[maxLines - 1] = l + '…'; }
+  return lines;
+}
+function coin(cx, x, y, r) {
+  const g = cx.createLinearGradient(0, y - r, 0, y + r); g.addColorStop(0, '#9fe6ff'); g.addColorStop(1, '#1e7bff');
+  cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); cx.lineWidth = r * .14; cx.strokeStyle = '#fff'; cx.stroke();
+  cx.fillStyle = '#fff'; cx.font = `900 italic ${r * 1.3}px BC, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('V', x, y + r * .06); cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
+}
+async function buildShare(list, title) {
+  const MAX = 24, items = list.slice(0, MAX), extra = list.length - items.length;
+  const W = 1080, P = 36, G = 18, cols = items.length === 1 ? 1 : 3;
+  const cw = items.length === 1 ? W - P * 2 : (W - P * 2 - G * (cols - 1)) / cols, ch = items.length === 1 ? 1180 : cw * 1.36;
+  const rows = Math.ceil(items.length / cols), HEAD = 250, FOOT = extra > 0 ? 150 : 100;
+  const H = HEAD + rows * ch + (rows - 1) * G + FOOT;
+  try { await Promise.all(['900 italic 40px BC', '800 italic 40px BC', '700 20px BW', '600 20px BW'].map(f => document.fonts.load(f))); } catch { }
+  const [logo, ...imgs] = await Promise.all([loadImg('icons/icon-192.png', false), ...items.map(o => loadImg(o.img))]);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+  // fondo
+  cx.fillStyle = '#07051a'; cx.fillRect(0, 0, W, H);
+  for (const [x, y, r, c] of [[0, 0, 700, 'rgba(138,60,255,.45)'], [W, 300, 700, 'rgba(30,123,255,.35)'], [W / 2, H, 800, 'rgba(58,215,255,.18)']]) { const g = cx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = g; cx.fillRect(0, 0, W, H); }
+  // cabecera
+  if (logo) { cx.save(); rr(cx, P, 40, 96, 96, 24); cx.clip(); cx.drawImage(logo, P, 40, 96, 96); cx.restore(); }
+  cx.fillStyle = '#fff'; cx.font = '900 italic 64px BC, sans-serif'; cx.fillText('FN HUB', P + 120, 100);
+  cx.fillStyle = '#a9a3d6'; cx.font = '600 28px BW, sans-serif'; cx.fillText('Tienda de Fortnite · ' + fLong.format(new Date(S.shopDay + 'T12:00:00Z')), P + 122, 136);
+  cx.fillStyle = '#ffd60a'; cx.font = '900 italic 54px BC, sans-serif'; cx.fillText(title.toUpperCase(), P, 220);
+  // tarjetas
+  items.forEach((o, i) => {
+    const x = P + (i % cols) * (cw + G), y = HEAD + Math.floor(i / cols) * (ch + G);
+    const [a, b] = themeColors(o.th, o.colors);
+    cx.save(); rr(cx, x, y, cw, ch, 26); cx.clip();
+    const g = cx.createRadialGradient(x + cw / 2, y + ch * .32, 10, x + cw / 2, y + ch * .4, ch * .8); g.addColorStop(0, a); g.addColorStop(1, b);
+    cx.fillStyle = g; cx.fillRect(x, y, cw, ch);
+    const im = imgs[i];
+    if (im) { const bw = cw * .96, bh = ch * .78, s = Math.min(bw / im.width, bh / im.height), dw = im.width * s, dh = im.height * s; cx.drawImage(im, x + (cw - dw) / 2, y + ch * .02 + (bh - dh), dw, dh); }
+    const sg = cx.createLinearGradient(0, y + ch * .55, 0, y + ch); sg.addColorStop(0, 'rgba(5,3,20,0)'); sg.addColorStop(.45, 'rgba(5,3,20,.8)'); sg.addColorStop(1, 'rgba(5,3,20,.95)');
+    cx.fillStyle = sg; cx.fillRect(x, y + ch * .55, cw, ch * .45);
+    const big = items.length === 1, fs = big ? 76 : 34;
+    cx.fillStyle = '#fff'; cx.font = `900 italic ${fs}px BC, sans-serif`;
+    const lines = wrapText(cx, o.name.toUpperCase(), cw - 32, 2);
+    const priceY = y + ch - (big ? 44 : 22);
+    lines.forEach((l, k) => cx.fillText(l, x + 16, priceY - (big ? 70 : 38) - (lines.length - 1 - k) * fs * .95));
+    if (o.p === 0) { cx.fillStyle = '#38e07b'; cx.font = `900 italic ${big ? 60 : 30}px BC, sans-serif`; cx.fillText('GRATIS', x + 16, priceY); }
+    else { const r = big ? 26 : 13; coin(cx, x + 16 + r, priceY - r * .75, r); cx.fillStyle = '#fff'; cx.font = `900 italic ${big ? 60 : 30}px BC, sans-serif`; cx.fillText(nf.format(o.p), x + 22 + r * 2, priceY); }
+    const tag = o.isNew ? ['NUEVO', '#ffd60a', '#211800'] : (o.hk && !o.cont && o.away > 1) ? [`VUELVE · ${o.away} DÍAS`, '#3ad7ff', '#001a26'] : null;
+    if (tag) { cx.font = `800 ${big ? 30 : 18}px BW, sans-serif`; const tw = cx.measureText(tag[0]).width + 20; cx.fillStyle = tag[1]; rr(cx, x + 12, y + 12, tw, big ? 46 : 32, 10); cx.fill(); cx.fillStyle = tag[2]; cx.fillText(tag[0], x + 22, y + (big ? 46 : 34)); }
+    cx.restore();
+  });
+  cx.fillStyle = '#a9a3d6'; cx.font = '600 26px BW, sans-serif';
+  if (extra > 0) cx.fillText(`Y ${extra} artículos más en la tienda`, P, H - 92);
+  cx.fillStyle = '#7a74ad'; cx.font = '600 22px BW, sans-serif'; cx.fillText('Hecho con FN Hub · app no oficial', P, H - 40);
+  return new Promise(res => cv.toBlob(res, 'image/png'));
+}
+async function shareList(list, title) {
+  if (!list.length) { toast('No hay artículos que compartir'); return; }
+  toast('Preparando la imagen…');
+  let blob;
+  try { blob = await buildShare(list, title); } catch { blob = null; }
+  if (!blob) { toast('No se ha podido crear la imagen'); return; }
+  const name = `FN-Hub-${S.shopDay}.png`, file = new File([blob], name, { type: 'image/png' });
+  const url = URL.createObjectURL(blob);
+  openSheet(`${grab}<div class="pad"><h2 class="dtitle">Compartir</h2><p class="dsub">${esc(title)} · ${plural(list.length, 'artículo', 'artículos')}</p>
+<img src="${url}" alt="Imagen de la tienda para compartir" style="width:100%;border-radius:16px;margin:14px 0">
+${navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="wide" data-doshare>Compartir imagen</button>' : ''}
+<p class="note">También puedes mantener pulsada la imagen para guardarla en Fotos.</p></div>`);
+  S.shareFile = file;
+}
+function openShareMenu() {
+  const view = filteredOffers(), news = S.offers.filter(o => o.isNew || (o.hk && !o.cont && !o.isNew)), wish = S.offers.filter(o => col[o.id]?.w), leave = S.offers.filter(o => leaveLabel(o.out) === 'Último día');
+  const opts = [['view', 'Lo que estoy viendo', view.length], ['news', 'Novedades y regresos', news.length], ['wish', 'Mi lista de deseos en la tienda', wish.length], ['leave', 'Último día en la tienda', leave.length]].filter(o => o[2]);
+  S.shareSets = { view: [view, 'Tienda de hoy'], news: [news, 'Novedades y regresos'], wish: [wish, 'Lo que quiero de la tienda'], leave: [leave, 'Último día en tienda'] };
+  openSheet(`${grab}<div class="menu">${opts.map(([k, t, n]) => `<button data-share="${k}"><svg><use href="#i-share"/></svg><div>${t}<span>${plural(n, 'artículo', 'artículos')}${n > 24 ? ' · se muestran los 24 primeros' : ''}</span></div></button>`).join('')}</div>`);
+}
+
 /* ================= navegación ================= */
 const MAIN = ['tienda', 'catalogo', 'drops', 'favoritos', 'noticias'];
 const ALL = [...MAIN, 'calculadora', 'historial', 'ajustes'];
@@ -1013,12 +1145,13 @@ document.addEventListener('click', async e => {
   const t = e.target;
   const fav = t.closest('[data-fav]');
   if (fav) { e.stopPropagation(); const on = toggleFlag(fav.dataset.fav, 'f'); fav.classList.toggle('on', on); fav.classList.remove('pop'); void fav.offsetWidth; fav.classList.add('pop'); return; }
-  const gi = t.closest('[data-gal]');
-  if (gi) { const hero = $('.sheet .hero .art'); $$('.sheet .gi').forEach(x => x.classList.toggle('on', x === gi)); if (hero) hero.src = gi.dataset.gal; openLightbox(gi.dataset.gal); return; }
-  if (t.closest('.sheet .hero')) { const a = $('.sheet .hero .art'); if (a) openLightbox(a.src); return; }
+  if (t.closest('#shareBtn')) { openShareMenu(); return; }
+  const sh = t.closest('[data-share]'); if (sh) { const [l, ti] = S.shareSets[sh.dataset.share]; closeSheet(); shareList(l, ti); return; }
+  const so = t.closest('[data-shareo]'); if (so) { const o = S.offerById.get(so.dataset.shareo); if (o) { closeSheet(); shareList([o], o.isNew ? 'Nuevo en la tienda' : 'Hoy en la tienda'); } return; }
+  if (t.closest('[data-doshare]')) { try { await navigator.share({ files: [S.shareFile], title: 'Tienda de Fortnite de hoy' }); } catch { } return; }
+  const sn = t.closest('[data-sl]'); if (sn) { const sl = $('.sheet .slides'); sl.scrollBy({ left: sl.clientWidth * +sn.dataset.sl, behavior: 'smooth' }); return; }
   const vd = t.closest('[data-vid]');
   if (vd) { vd.outerHTML = `<div class="vidf"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(vd.dataset.vid)}?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Vídeo del cosmético" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`; return; }
-  if (t.closest('.lb')) { const lb = t.closest('.lb'); if (t.closest('[data-lbclose]')) lb.remove(); else lb.classList.toggle('zoom'); return; }
   const fl = t.closest('[data-flag]'); if (fl) { toggleFlag(fl.dataset.id, fl.dataset.flag); return; }
   const cat = t.closest('[data-cat]'); if (cat) { S.filt.cat = cat.dataset.cat; $$('#cats .chip').forEach(c => c.classList.toggle('on', c === cat)); renderShop(); return; }
   const ccat = t.closest('[data-ccat]'); if (ccat) { S.cfilt.cat = ccat.dataset.ccat; $$('#ccats .chip').forEach(c => c.classList.toggle('on', c === ccat)); renderCatalog(true); return; }
@@ -1064,7 +1197,8 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if ($('.lb')) $('.lb').remove(); else closeSheet(); }
+  if (e.key === 'Escape') closeSheet();
+  if ($('.sheet .slides') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { const sl = $('.sheet .slides'); sl.scrollBy({ left: sl.clientWidth * (e.key === 'ArrowRight' ? 1 : -1), behavior: 'smooth' }); }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.card[role=button], .row[role=button]')) { e.preventDefault(); e.target.click(); }
 });
 document.addEventListener('input', e => {
@@ -1124,6 +1258,7 @@ addEventListener('online', () => { lastCheck = 0; maybeRefresh(); });
   await loadShop();
   loadYesterdayFromHistory();
   loadDrops();
+  loadHistoryPrices();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 })();
 })();

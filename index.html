@@ -42,6 +42,7 @@
   <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></symbol>
   <symbol id="i-twitch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M5 3.5 3.5 7v12h4v2.5H10l2.5-2.5h3.5l4.5-4.5V3.5z"/><path d="M11 8v4.5M15.5 8v4.5"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16.5 6.5l2.5 2.5M14 9l2 2"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
   <symbol id="i-vb" viewBox="0 0 24 24"><defs><linearGradient id="vbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fe6ff"/><stop offset="1" stop-color="#1e7bff"/></linearGradient></defs><circle cx="12" cy="12" r="10.5" fill="url(#vbg)" stroke="#fff" stroke-width="1.5"/><path d="M7.2 7.5h2.6l2.2 6 2.2-6h2.6L13.4 17h-2.8z" fill="#fff"/></symbol>
 </svg>
@@ -72,6 +73,7 @@
       <div class="search">
         <label class="field"><svg><use href="#i-search"/></svg><input id="q" type="search" placeholder="Buscar en la tienda" autocomplete="off" enterkeyhint="search"></label>
         <button class="icon-btn" id="fBtn" aria-label="Filtros y orden" aria-expanded="false"><svg><use href="#i-sliders"/></svg></button>
+        <button class="icon-btn" id="shareBtn" aria-label="Compartir la tienda"><svg><use href="#i-share"/></svg></button>
       </div>
       <div class="filters hidden" id="fPanel">
         <label>Ordenar<select id="sort">
