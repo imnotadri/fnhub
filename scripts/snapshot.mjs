@@ -146,6 +146,15 @@ try {
     const shopPaths = Object.entries(spec.paths || {}).filter(([k]) => /shop/i.test(k));
     console.log('Osirion rutas tienda: ' + shopPaths.map(([k, v]) => k + ' ' + Object.keys(v).join('/') + ' params:' + (Object.values(v)[0]?.parameters || []).map(x => x.name).join(',')).join(' | '));
   } else console.log('Osirion: sin especificación JSON');
+  const get = async p => { const r = await fetch('https://fnapi.osirion.gg' + p, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)', accept: 'application/json' } }); if (!r.ok) throw new Error(p + ' HTTP ' + r.status); return r.json(); };
+  const shape = (v, d = 0) => Array.isArray(v) ? `[${v.length}]${v.length ? shape(v[0], d + 1) : ''}` : v && typeof v === 'object' ? (d > 3 ? '{…}' : '{' + Object.keys(v).slice(0, 30).map(k => k + ':' + shape(v[k], d + 1)).join(',') + '}') : typeof v;
+  const shop = await get('/v1/shop/item-shop?lang=es');
+  await writeFile('data/osirion-shop.json', JSON.stringify(shop));
+  console.log('Osirion tienda forma: ' + shape(shop).slice(0, 2500));
+  const txt = JSON.stringify(shop);
+  console.log('Osirion: "vendido"/"best": ' + /vendid|best ?sell/i.test(txt) + ' · urls de imagen: ' + (txt.match(/https?:\/\/[^"]+\.(?:png|jpe?g|webp)/g) || []).length);
+  const rm = await get('/v1/shop/real-money-bundles?lang=es&activeOnly=true');
+  console.log('Osirion packs forma: ' + shape(rm).slice(0, 800));
 } catch (e) { console.error('Osirion no disponible:', e.message); }
 
 // 2) catálogo ligero (no se guarda en el historial de git; se publica con la web)
