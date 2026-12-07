@@ -171,10 +171,14 @@ try {
     };
     const optIdx = [];
     for (const sp of j.seasonPasses || []) for (const c of sp.categories || []) for (const pg of c.pages || []) for (const e of pg.entries || []) for (const r of e.rewards || []) for (const v of r.item?.variants || []) for (const op of v.options || []) if (op.icon && op.name) optIdx.push({ id: String(r.item.id || '').toLowerCase(), n: op.name.toLowerCase(), i: op.icon, nm: r.item.name || '', t: r.item.type?.name || '' });
+    const KIND = { character: 'character', backpack: 'backpack', backbling: 'backpack', pickaxe: 'pickaxe', glider: 'glider', contrail: 'contrail', emote: 'emote', wrap: 'wrap' };
     function tokRender(it) {
-      const base = String(it.id || '').replace(/^VTID_/i, '').replace(/_[^_]+$/, '').toLowerCase(), tn = String(it.name || '').toLowerCase().trim();
-      if (!base || !tn) return null;
-      return optIdx.find(x => x.id.startsWith(base) && (x.n === tn || x.n.startsWith(tn + ' (') || x.n.startsWith(tn + ' '))) || null;
+      const m = String(it.id || '').match(/^VTID_([A-Za-z]+)_(.+)_[^_]+$/i), tn = String(it.name || '').toLowerCase().trim();
+      if (!m || !tn) return null;
+      const kind = KIND[m[1].toLowerCase()] || m[1].toLowerCase(), key = m[2].toLowerCase();
+      const hit = x => x.n === tn || x.n.startsWith(tn + ' (') || x.n.startsWith(tn + ' ');
+      const set = optIdx.filter(x => x.id.includes(key));
+      return set.find(x => x.id.startsWith(kind) && hit(x)) || set.find(x => x.id.startsWith('character') && hit(x)) || set.find(hit) || null;
     }
     const qmap = new Map();
     try {
@@ -205,7 +209,7 @@ try {
       for (const r of ok) { if (seen.has(r.ri) || seen.size >= 4) continue; seen.add(r.ri); console.log(`  ${r.n} (${r.bn}): estilo ${await probe(r.ri)} · muestra ${await probe(r.img)} · ${r.ri.split('/').pop()}`); }
       const rosi = passes[0]?.cats.flatMap(c => c.pages.flat()).flatMap(e => e.r).find(r => /^character_sproutkeep/i.test(r.id));
       if (rosi) console.log(`  icono normal de ${rosi.n}: ${await probe(rosi.img)} · ${rosi.img.split('/').pop()}`);
-      for (const r of toks.filter(r => !r.ri).slice(0, 6)) { const base = String(r.id).replace(/^VTID_/i, '').replace(/_[^_]+$/, '').toLowerCase(); const c = optIdx.filter(x => x.id.startsWith(base)); console.log(`  sin imagen ${r.id} «${r.n}»: ${c.length} estilos con ese prefijo · ${[...new Set(c.map(x => x.id))].join(',')} · ${c.slice(0, 14).map(x => x.n).join(' | ')}`); }
+      for (const r of toks.filter(r => !r.ri).slice(0, 8)) { const key = (String(r.id).match(/^VTID_[A-Za-z]+_(.+)_[^_]+$/i) || [])[1]?.toLowerCase() || '?'; const c = optIdx.filter(x => x.id.includes(key)); console.log(`  sin imagen ${r.id} «${r.n}»: ${c.length} estilos con ese prefijo · ${[...new Set(c.map(x => x.id))].join(',')} · ${c.slice(0, 14).map(x => x.n).join(' | ')}`); }
     } catch (e) { console.log('Fichas de estilo: ' + e.message); }
     { let qa = 0, qf = 0; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) if (e.q) { qa++; if (e.r.length) qf++; } console.log(`Huecos de misión con recompensa: ${qf}/${qa}`); }
     if (passes.length) { await writeFile('data/passes.json', JSON.stringify({ date: new Date().toISOString(), passes })); console.log('Pases de temporada: ' + passes.map(x => `${x.n} (${x.s}, ${x.cats.length} págs.)`).join(', ')); }
