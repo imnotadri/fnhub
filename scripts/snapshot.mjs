@@ -187,6 +187,17 @@ try {
       } catch { }
     }
     if (!out[d.id]) {
+      for (const [nm, lang] of [[d.search, 'en'], ['Jonesy', 'en'], [d.title, 'es']]) {
+        try {
+          const r = await fetch(`https://fnapi.osirion.gg/v1/cosmetics/search?name=${encodeURIComponent(nm)}&matchType=contains&lang=${lang}`, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)' } });
+          const j = await r.json(); const arr = Array.isArray(j) ? j : (j.cosmetics || j.data || j.items || j.results || []);
+          const hit = arr.find(c => /gold|oro/i.test(JSON.stringify(c.name || c))) || (nm !== 'Jonesy' ? arr[0] : null);
+          console.log('Osirion busca ' + nm + ': ' + arr.length + ' · ' + arr.slice(0, 6).map(c => c.name || c.id).join(', ') + (arr[0] ? ' · claves: ' + Object.keys(arr[0]).join(',') : ' · respuesta: ' + JSON.stringify(j).slice(0, 200)));
+          if (hit) { out[d.id] = { img: hit.iconUrl || hit.images?.featured || hit.images?.icon || hit.icon || '', name: hit.name, id: hit.id, src: 'osirion' }; console.log('Drop ' + d.id + ' → Osirion ' + hit.name + ' ' + out[d.id].img); break; }
+        } catch (e) { console.log('Osirion busca: ' + e.message); }
+      }
+    }
+    if (!out[d.id]) {
       console.log('Drop ' + d.id + ' sin imagen exacta');
       try { const r = await fetch(`${API}/v2/cosmetics/br/search/all?name=Jonesy&matchMethod=contains&searchLanguage=en&language=en`); const j = await r.json(); console.log('Jonesys: ' + (j.data || []).filter(c => /gold|oro/i.test(c.name + ' ' + (c.description || ''))).map(c => c.name + ' [' + c.id + ' ' + c.added?.slice(0, 10) + ']').join(' | ')); } catch { }
       try {
