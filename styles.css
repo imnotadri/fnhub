@@ -378,7 +378,7 @@ select,.inp{height:44px;border-radius:12px;background:#15103d;border:1px solid v
 
 /* ---------- navegación inferior ---------- */
 .nav{position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--bot));width:min(560px,calc(100% - 20px));
-  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px;border-radius:24px;
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:6px;border-radius:24px;
   background:rgba(16,11,48,.78);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);
   border:1px solid rgba(255,255,255,.14);box-shadow:0 14px 40px rgba(0,0,0,.55)}
 .nav a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:56px;border-radius:18px;text-decoration:none;color:var(--mute);font:700 11px "BW";transition:color .2s}
@@ -735,3 +735,11 @@ body{background:transparent}
 .colsrc{display:inline-block;margin-top:8px;font:700 12px "BW";color:var(--mute)}
 #newsSeg{max-width:100%;overflow-x:auto}
 .colw{width:100px}.colw b.sm{font-size:14px;letter-spacing:-.01em}
+
+.colleak{display:block;width:100%;margin:6px 0 4px;padding:14px;border-radius:18px;text-align:left;background:rgba(255,214,10,.06);border:1px dashed rgba(255,214,10,.45)}
+.colleak b{display:block;font:900 italic 18px "BWI";text-transform:uppercase;color:#ffb347}
+.colleak span{font:700 13px "BW";color:var(--mute)}
+/* barra inferior con 7 pestañas */
+.nav a{min-width:0;font-size:10px;letter-spacing:-.01em;white-space:nowrap}
+.nav a svg{width:22px;height:22px}
+.colnote{margin:-4px 0 6px;font:600 13px/1.4 "BW";color:var(--mute)}.colnote .bd{margin-right:6px;vertical-align:1px}

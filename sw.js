@@ -1,5 +1,5 @@
 /* FN Hub · service worker: app instalable, arranque instantáneo y modo sin conexión */
-const V = 'fnhub-v21';
+const V = 'fnhub-v22';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon.svg',
   'fonts/barlow-condensed-latin-900-italic.woff2', 'fonts/barlow-condensed-latin-800-italic.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2',
   'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-800-normal.woff2', 'fonts/barlow-latin-900-italic.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2'];

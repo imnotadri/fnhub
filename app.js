@@ -1101,9 +1101,6 @@ async function renderNews() {
     if (!S.news) { box.innerHTML = '<div class="news">' + '<div class="skel" style="aspect-ratio:16/12"></div>'.repeat(3) + '</div>'; await loadNews(); if ((S.newsTab || 'off') !== 'off') return; }
     box.innerHTML = (S.newsCached ? '<div class="err">Sin conexión: se muestran las últimas noticias guardadas.</div>' : '') +
       (S.news.length ? `<div class="news">${S.news.map(newsCard).join('')}</div>` : '<div class="empty"><b>Sin noticias</b>Epic no tiene noticias activas en el juego ahora mismo.</div>');
-  } else if (tab === 'col') {
-    if (!S.collabs) { box.innerHTML = '<div class="panel"><p>Cargando colaboraciones…</p></div>'; await loadCollabs(); if (S.newsTab !== 'col') return; }
-    box.innerHTML = collabsHTML();
   } else if (tab === 'leak') {
     if (!S.leaks) { box.innerHTML = `<div class="grid sm">${'<div class="skel"></div>'.repeat(9)}</div>`; await loadLeaks(); if (S.newsTab !== 'leak') return; }
     const L = S.leaks;
@@ -1268,11 +1265,11 @@ function collabsHTML() {
 <div class="colt">${x.name !== x.who || x.kind ? `<p class="colf">${esc(x.name)}${x.kind === 'uefn' ? ' · <em>para creadores</em>' : ''}</p>` : ''}<h3>${esc(x.who)}</h3><p>${esc(x.what)}</p>
 <a class="colsrc" href="${esc(x.src)}" target="_blank" rel="noopener">Fuente</a></div></article>`;
   };
-  return `<div class="panel colhead"><span class="bd ok">ANUNCIADAS</span><h2 style="margin-top:10px">Próximas colaboraciones</h2>
-<p>Solo colaboraciones anunciadas por Epic o por la marca, nada de filtraciones. Las que tienen fecha van por orden; las demás salen como «Próximamente». Cuando pasa su día, desaparecen de aquí solas.</p></div>
+  return `<p class="colnote"><span class="bd ok">ANUNCIADAS</span> Solo lo anunciado por Epic o la marca. Cuando pasa su día, desaparece sola.</p>
 ${dated.length ? `<h3 class="inc">Con fecha</h3><div class="cols">${dated.map(card).join('')}</div>` : ''}
 ${soon.length ? `<h3 class="inc">Próximamente</h3><div class="cols">${soon.map(card).join('')}</div>` : ''}
 ${!items.length ? '<div class="empty"><b>Nada anunciado</b>Ahora mismo no hay colaboraciones anunciadas pendientes.</div>' : ''}
+<button class="colleak" data-menu="leakcol"><b>¿Y las filtradas?</b><span>Lo que ya está en los archivos del juego, sin confirmar por Epic ›</span></button>
 <p class="attr">Lista revisada el ${esc(fmtDT(new Date(C.updated || Date.now())))}</p>`;
 }
 
@@ -1376,7 +1373,7 @@ ${m.ti !== 'currency' && !/pavos/i.test(m.n) ? actionsHTML(m.id) : ''}
 }
 
 /* ================= navegación ================= */
-const MAIN = ['tienda', 'pase', 'catalogo', 'drops', 'favoritos', 'noticias'];
+const MAIN = ['tienda', 'pase', 'colabs', 'catalogo', 'drops', 'favoritos', 'noticias'];
 const ALL = [...MAIN, 'calculadora', 'historial', 'ajustes'];
 function route() {
   const v = ALL.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tienda';
@@ -1388,6 +1385,7 @@ function route() {
 
   window.scrollTo(0, 0);
   if (v !== 'tienda') setSecBg(null); else { const n = $('#snavName')?.textContent; const sx = (S.secList || []).find(x => x.n === n) || (S.secList || [])[0]; if (sx && S.filt.sort === 'shop') setSecBg(sx.bg); }
+  if (v === 'colabs') { const b = $('#colabs'); if (S.collabs) b.innerHTML = collabsHTML(); else { b.innerHTML = '<div class="panel"><p>Cargando colaboraciones…</p></div>'; } loadCollabs().then(() => { if (S.view === 'colabs') b.innerHTML = collabsHTML(); }); }
   if (v === 'pase') { renderPass(); loadPasses().then(() => S.view === 'pase' && renderPass()); }
   if (v === 'catalogo') loadCatalog();
   if (v === 'drops') { renderDrops(); loadDrops().then(() => S.view === 'drops' && renderDrops()); if (!S.news) loadNews().then(() => S.view === 'drops' && renderDrops()); }
@@ -1401,7 +1399,7 @@ addEventListener('hashchange', route);
 
 
 function openMenu() {
-  const it = [['col', 'i-star', 'Próximas colaboraciones', 'Anunciadas, con fecha o «próximamente»'], ['calculadora', 'i-calc', 'Calculadora de paVos', 'Cuánto te queda y qué te puedes comprar'], ['historial', 'i-hist', 'Historial de tiendas', 'Rotaciones guardadas día a día'],
+  const it = [['calculadora', 'i-calc', 'Calculadora de paVos', 'Cuánto te queda y qué te puedes comprar'], ['historial', 'i-hist', 'Historial de tiendas', 'Rotaciones guardadas día a día'],
     ['srv', 'i-server', 'Estado de servidores', 'Servicios de Fortnite en tiempo real'], ['ajustes', 'i-phone', 'Instalar y ajustes', 'Instalar en el iPhone, avisos, copia de seguridad']];
   openSheet(`${grab}<div class="menu">${it.map(([v, i, t, d]) => `<button data-menu="${v}"><svg><use href="#${i}"/></svg><div>${t}<span>${d}</span></div></button>`).join('')}</div>`);
 }
@@ -1473,7 +1471,7 @@ document.addEventListener('click', async e => {
   const gv = t.closest('[data-goto-view]'); if (gv) { location.hash = gv.dataset.gotoView; return; }
   const go = t.closest('[data-goto]'); if (go) { const o = S.offerById.get(go.dataset.goto); closeSheet(); if (o) openOffer(o); return; }
   const mn = t.closest('[data-menu]');
-  if (mn) { const v = mn.dataset.menu; closeSheet(); if (v === 'srv' || v === 'col') { S.newsTab = v; if (S.view === 'noticias') renderNews(); else location.hash = 'noticias'; } else location.hash = v; return; }
+  if (mn) { const v = mn.dataset.menu; closeSheet(); if (v === 'srv' || v === 'leakcol') { S.newsTab = v === 'leakcol' ? 'leak' : v; if (S.view === 'noticias') renderNews(); else location.hash = 'noticias'; } else location.hash = v; return; }
   const hd = t.closest('[data-hday]'); if (hd) { openHistDay(hd.dataset.hday, hd.dataset.src); return; }
   const fs = t.closest('#favSeg button'); if (fs) { S.favTab = fs.dataset.f; renderFavs(); return; }
   const ns = t.closest('#newsSeg button'); if (ns) { S.newsTab = ns.dataset.n; renderNews(); return; }
