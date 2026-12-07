@@ -1,5 +1,5 @@
 /* FN Hub · service worker: app instalable, arranque instantáneo y modo sin conexión */
-const V = 'fnhub-v3';
+const V = 'fnhub-v4';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/icon.svg',
   'fonts/barlow-condensed-latin-900-italic.woff2', 'fonts/barlow-condensed-latin-800-italic.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2',
   'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-latin-700-normal.woff2'];
@@ -30,11 +30,16 @@ self.addEventListener('fetch', e => {
   }
   // datos (API y copias del repositorio): la app gestiona su propia caché
   if (u.origin !== location.origin || u.pathname.includes('/data/')) return;
-  // interfaz: se sirve al instante y se actualiza en segundo plano
+  // interfaz: primero la red (versión más nueva); sin conexión, la copia guardada
   e.respondWith(caches.open(V).then(async c => {
-    const hit = await c.match(r, { ignoreSearch: true });
-    const net = fetch(r).then(res => { if (res.ok) c.put(r, res.clone()); return res; }).catch(() => null);
-    return hit || (await net) || (r.mode === 'navigate' ? c.match('index.html') : new Response('', { status: 504 }));
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000);
+      const res = await fetch(r, { signal: ctl.signal, cache: 'no-cache' }); clearTimeout(t);
+      if (res.ok) c.put(r, res.clone());
+      return res;
+    } catch {
+      return (await c.match(r, { ignoreSearch: true })) || (r.mode === 'navigate' ? c.match('index.html') : new Response('', { status: 504 }));
+    }
   }));
 });
 

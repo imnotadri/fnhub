@@ -280,7 +280,7 @@ function cardHTML(o, small) {
 <div class="badges">${badges(o)}${o.m.vid && !o.isB ? '<span class="bd play">▶ Vídeo</span>' : ''}</div>
 <button class="fav${st2.f ? ' on' : ''}" data-fav="${esc(o.id)}" aria-label="Favorito"><svg><use href="#i-heart"/></svg></button>
 ${st2.o ? '<span class="own">LO TENGO</span>' : st2.w ? '<span class="wish">LO QUIERO</span>' : ''}
-<div class="meta"><span class="kind">${esc(o.tl)}${o.rl ? ' · ' + esc(o.rl) : ''}</span><h3>${esc(o.name)}</h3>${price(o.p, o.reg)}${!small && outTxt ? `<span class="out${leaveLabel(o.out) ? ' soon' : ''}">${outTxt}</span>` : ''}</div>
+<div class="meta"><span class="kind">${esc(o.tl)}${o.rl ? ' · ' + esc(o.rl) : ''}</span><h3>${esc(o.name)}</h3>${price(o.p, o.reg)}</div>
 </article>`;
 }
 
@@ -325,7 +325,7 @@ async function loadShop() {
   }
   S.busy = false;
   if (!raw) {
-    if (!S.raw) { $('#shopErr').innerHTML = '<div class="err">No se ha podido cargar la tienda y no hay ninguna guardada todavía. Comprueba la conexión; la app lo reintentará sola.</div>'; setStatus('err', 'Sin datos'); $('#shop').innerHTML = ''; }
+    if (!S.raw) { $('#shopErr').innerHTML = '<div class="err">No se ha podido cargar la tienda y no hay ninguna guardada todavía. Comprueba la conexión; la app lo reintentará sola.</div>'; $('#shop').innerHTML = ''; }
     return;
   }
   if (src !== 'cache') { S.fetchedAt = Date.now(); IDB.set('shop', { t: S.fetchedAt, data: raw }); }
@@ -362,11 +362,8 @@ function updateStatus() {
   if (!S.raw) return;
   const when = S.fetchedAt ? fmtDT(new Date(S.fetchedAt)) : '—';
   $('#shopDay').textContent = 'del ' + fLong.format(new Date(S.shopDay + 'T12:00:00Z'));
-  if (S.shopSrc === 'api') { setStatus('', `En directo · actualizada ${esc(when)}`); $('#shopErr').innerHTML = ''; }
-  else if (S.shopSrc === 'mirror') { setStatus('warn', `Copia del servidor de la app · ${esc(when)}`); $('#shopErr').innerHTML = '<div class="err">Fortnite-API no responde ahora mismo. Se muestra la última tienda guardada por la app; se reintentará automáticamente.</div>'; }
-  else { setStatus('warn', `Sin conexión · tienda guardada el ${esc(when)}`); $('#shopErr').innerHTML = `<div class="err">Mostrando la última tienda válida guardada en este dispositivo (${esc(when)}). Se actualizará sola en cuanto vuelva la conexión.</div>`; }
-  const stale = S.shopDay && S.shopDay < utcDay(Date.now());
-  if (stale) $('#shopErr').innerHTML += '<div class="err">La tienda ya ha rotado y la API todavía no tiene la nueva. Reintentando cada minuto…</div>';
+  $('#shopStatus').innerHTML = '';
+  $('#shopErr').innerHTML = S.shopSrc === 'cache' ? `<div class="err">Sin conexión · tienda guardada el ${esc(when)}</div>` : '';
 }
 
 function buildShopFilters() {
@@ -409,7 +406,7 @@ function renderShop() {
     ...(gone ? [['gone', gone.length, 'se fueron', 'var(--mute)']] : [])
   ].map(([k, n, l, c]) => `<button class="stat${tg.has(k) ? ' on' : ''}" data-st="${k}" style="--k:${c}"><b>${nf.format(n)}</b><span>${l}</span></button>`).join('');
   const l = filteredOffers();
-  $('#count').innerHTML = `<b>${nf.format(l.length)}</b> de ${nf.format(all.length)} artículos${S.filt.wish ? ' · solo tu lista de deseos' : ''}`;
+  $('#count').innerHTML = l.length !== all.length ? `<b>${nf.format(l.length)}</b> de ${nf.format(all.length)}${S.filt.wish ? ' · tu lista de deseos' : ''}` : '';
   if (!l.length) { $('#shop').innerHTML = '<div class="empty"><b>Sin resultados</b>Prueba con otra búsqueda o quita filtros.</div>'; return; }
   let html = '';
   if (S.filt.sort === 'shop') {
@@ -675,7 +672,7 @@ ${inShop ? `<p style="margin:4px 0 0;color:var(--green);font-weight:700">${inSho
     head = `<div class="panel"><div class="total"><div><p style="margin:0">Valor de tu taquilla</p><div class="big">${vb}${nf.format(tot)}</div></div>
 <div style="text-align:right"><p style="margin:0">${plural(ids.length, 'cosmético', 'cosméticos')}</p><p style="margin:4px 0 0">${known === ids.length ? 'Todos con precio' : `${nf.format(ids.length - known)} sin precio conocido`}</p></div></div>
 <div class="rows" style="margin-top:12px">${cats.map(([c, v]) => `<div class="row"><div class="tx"><b>${esc(catLabel(c))}</b><small>${plural(v.n, 'objeto', 'objetos')}</small></div><span class="pr">${v.v ? vb + nf.format(v.v) : '—'}</span></div>`).join('')}</div>
-<p class="note">Suma el precio con el que la app ha visto cada cosmético en la tienda. Los que no han coincidido con la tienda desde que usas la app cuentan como «sin precio».</p></div>`;
+</div>`;
   }
   if (!ids.length) {
     $('#favs').innerHTML = head + `<div class="empty"><b>${{ w: 'Tu lista de deseos está vacía', f: 'Sin favoritos', o: 'Nada marcado todavía' }[f]}</b>Abre cualquier cosmético de la tienda o del catálogo y pulsa ${{ w: '«Lo quiero»', f: 'el corazón', o: '«Ya lo tengo»' }[f]}.</div>`;
@@ -720,7 +717,7 @@ async function loadCatalog() {
   if (!items) { $('#catalog').innerHTML = '<div class="err">No se ha podido descargar el catálogo. Se reintentará al volver a abrir esta pestaña.</div>'; return; }
   for (const x of items) if (x.c && x.c.startsWith('x-')) dynCat[x.c] = x.tl || 'Otros';
   S.cat = items; S.catMap = new Map(items.map(x => [x.id, x]));
-  $('#catStatus').textContent = `${nf.format(items.length)} cosméticos · actualizado ${fmtDT(new Date(date))}`;
+  $('#catStatus').textContent = '';
   buildCatFilters(); renderCatalog(true);
 }
 function buildCatFilters() {
@@ -747,7 +744,7 @@ function renderCatalog(reset) {
     else if (f.sort === 'times') l.sort((a, b) => (b.h?.length || 0) - (a.h?.length || 0));
     else l.sort((a, b) => (b.added || '').localeCompare(a.added || ''));
     S.clist = l; S.cshown = 0;
-    $('#ccount').innerHTML = `<b>${nf.format(l.length)}</b> de ${nf.format(S.cat.length)} cosméticos`;
+    $('#ccount').innerHTML = l.length !== S.cat.length ? `<b>${nf.format(l.length)}</b> de ${nf.format(S.cat.length)}` : '';
     $('#catalog').innerHTML = l.length ? '<div class="grid sm" id="cgrid"></div><div id="csent" style="height:1px"></div>' : '<div class="empty"><b>Sin resultados</b>Prueba con otra búsqueda o quita filtros.</div>';
   }
   const g = $('#cgrid'); if (!g) return;
@@ -786,12 +783,12 @@ ${d.req ? `<p style="margin:10px 0 0"><b>Requisito:</b> ${esc(d.req)}</p>` : ''}
 ${d.steps ? `<ol class="steps">${d.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
 ${d.code ? `<p><b>Código:</b> <code>${esc(d.code)}</code></p>` : ''}
 <div class="dl">${(d.links || []).map(([l, u]) => `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a>`).join('')}</div>
-${d.note ? `<p class="note">${esc(d.note)}${d.source ? ` <a href="${esc(d.source)}" target="_blank" rel="noopener">Fuente</a>` : ''}</p>` : ''}</div></article>`;
+</div></article>`;
 }
 function dropBanner() {
   const live = (S.drops || []).filter(d => dropState(d) === 'live');
   const el = $('#dropBanner'); if (!el) return;
-  el.innerHTML = live.length ? `<a class="banner drop-b" href="#drops"><svg width="28" height="28" style="color:var(--yellow);flex:none"><use href="#i-gift"/></svg><div><b>${live.length === 1 ? `Gratis: ${esc(live[0].title)}` : `${live.length} recompensas gratis activas`}</b><span>Termina en <b data-end="${esc(live[0].end)}" style="display:inline">${fmtLeft(Date.parse(live[0].end) - Date.now())}</b> · toca para ver cómo conseguirlo</span></div></a>` : '';
+  el.innerHTML = live.length ? `<a class="banner drop-b" href="#drops"><svg width="28" height="28" style="color:var(--yellow);flex:none"><use href="#i-gift"/></svg><div><b>${live.length === 1 ? `Gratis: ${esc(live[0].title)}` : `${live.length} recompensas gratis activas`}</b><span>Termina en <b data-end="${esc(live[0].end)}" style="display:inline">${fmtLeft(Date.parse(live[0].end) - Date.now())}</b></span></div></a>` : '';
 }
 const REWARD_RE = /gratis|gratuit|recompensa|drop|reclama|desbloquea|regalo|codigo|mision|evento|torneo|consigue/;
 function renderDrops() {
@@ -806,7 +803,7 @@ function renderDrops() {
   const ds = (S.drops || []).filter(d => dropState(d) !== 'end').sort((a, b) => (dropState(a) === 'live' ? 0 : 1) - (dropState(b) === 'live' ? 0 : 1) || Date.parse(a.end) - Date.parse(b.end));
   $('#drops').innerHTML = `
 <div class="panel"><h2>Drops y recompensas</h2>${S.drops == null ? '<p>Cargando…</p>' : ds.length ? `<div class="drops">${ds.map(dropCard).join('')}</div>` : '<p>Ahora mismo no hay ningún Twitch Drop, código ni recompensa gratuita confirmada en vigor.</p>'}
-${S.dropsUpd ? `<p class="note">Lista revisada el ${esc(fmtDT(new Date(S.dropsUpd)))}. Las promociones caducadas desaparecen solas.</p>` : ''}</div>
+</div>
 <div class="panel"><h2>Gratis en la tienda hoy</h2>${free.length ? `<p>${plural(free.length, 'artículo gratuito', 'artículos gratuitos')} ahora mismo. Se reclaman desde la tienda del juego.</p><div class="grid" style="margin-top:12px">${free.map(o => cardHTML(o)).join('')}</div>` : '<p>Hoy no hay ningún artículo gratuito en la tienda. Esta sección se actualiza sola en cada rotación.</p>'}</div>
 <div class="panel"><h2>Recompensas en noticias oficiales</h2>${newsHits.length ? `<div class="news" style="margin-top:12px">${newsHits.map(newsCard).join('')}</div>` : '<p>Las noticias oficiales del juego no anuncian ahora mismo recompensas, misiones especiales ni eventos con premio.</p>'}</div>
 <div class="panel"><h2>Reclamar y vincular</h2><div class="links" style="margin-top:12px">${links.map(([i, t, d, u]) => `<a class="lk" href="${u}" target="_blank" rel="noopener"><span class="ic"><svg><use href="#${i}"/></svg></span><span><b>${t}</b><span>${d}</span></span></a>`).join('')}</div>
@@ -858,7 +855,7 @@ async function renderNews() {
   if (tab === 'off') {
     if (!S.news) { box.innerHTML = '<div class="news">' + '<div class="skel" style="aspect-ratio:16/12"></div>'.repeat(3) + '</div>'; await loadNews(); if ((S.newsTab || 'off') !== 'off') return; }
     box.innerHTML = (S.newsCached ? '<div class="err">Sin conexión: se muestran las últimas noticias guardadas.</div>' : '') +
-      (S.news.length ? `<p class="note" style="margin:0 0 12px">Noticias del juego publicadas por Epic${S.newsDate ? ' · ' + esc(fmtDT(new Date(S.newsDate))) : ''}</p><div class="news">${S.news.map(newsCard).join('')}</div>` : '<div class="empty"><b>Sin noticias</b>Epic no tiene noticias activas en el juego ahora mismo.</div>');
+      (S.news.length ? `<div class="news">${S.news.map(newsCard).join('')}</div>` : '<div class="empty"><b>Sin noticias</b>Epic no tiene noticias activas en el juego ahora mismo.</div>');
   } else if (tab === 'leak') {
     if (!S.leaks) { box.innerHTML = `<div class="grid sm">${'<div class="skel"></div>'.repeat(9)}</div>`; await loadLeaks(); if (S.newsTab !== 'leak') return; }
     const L = S.leaks;
@@ -866,7 +863,7 @@ async function renderNews() {
     const sets = {}; for (const x of L.list) if (x.set) sets[x.set] = (sets[x.set] || 0) + 1;
     const cols = {}; for (const x of L.list) if (isCollab(x.th)) cols[x.th] = (cols[x.th] || 0) + 1;
     box.innerHTML = `<div class="panel" style="border-color:rgba(255,214,10,.45);background:rgba(255,214,10,.06)"><span class="bd leak">FILTRACIÓN</span>
-<h2 style="margin-top:10px">Encontrado en los archivos del juego</h2><p>Cosméticos añadidos en la última actualización${L.build ? ` (versión ${esc(String(L.build).replace(/^\+\+Fortnite\+Release-/, ''))})` : ''}${L.date ? ', ' + esc(fmtDay(utcDay(L.date))) : ''} que aún no han salido en la tienda. No están confirmados por Epic: pueden cambiar, retrasarse o no publicarse nunca.</p>
+<h2 style="margin-top:10px">En los archivos del juego</h2><p>Aún no han salido en la tienda${L.build ? ` · versión ${esc(String(L.build).replace(/^\+\+Fortnite\+Release-/, '').replace(/-CL-.*$/, ''))}` : ''}. Sin confirmar por Epic.</p>
 ${Object.keys(cols).length ? `<p style="margin-top:10px"><b style="color:#fff">Posibles colaboraciones:</b> ${Object.entries(cols).map(([k, n]) => `${esc(THEMES[k])} (${n})`).join(' · ')}</p>` : ''}
 ${Object.keys(sets).length ? `<div class="tl" style="margin-top:10px">${Object.entries(sets).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([s, n]) => `<span>${esc(s)} · ${n}</span>`).join('')}</div>` : ''}</div>
 ${L.list.length ? `<div class="grid sm">${L.list.map(x => itemCard(x, '<span class="bd leak">FILTRADO</span>')).join('')}</div>` : '<div class="empty"><b>Nada pendiente</b>Todo lo añadido en la última actualización ya ha salido en la tienda.</div>'}
@@ -1259,6 +1256,10 @@ addEventListener('online', () => { lastCheck = 0; maybeRefresh(); });
   loadYesterdayFromHistory();
   loadDrops();
   loadHistoryPrices();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !S.reloaded) { S.reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { r.update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update(); }); }).catch(() => { });
+  }
 })();
 })();
