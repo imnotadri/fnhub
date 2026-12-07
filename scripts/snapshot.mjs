@@ -251,6 +251,8 @@ try {
         if (it.showcaseVideo && /^character_/i.test(r.id)) { r.vid = it.showcaseVideo; nv++; }
       }
       console.log(`Fortnite-API en el pase: ${fa.size}/${ids.length} objetos · cuerpo entero ${nf} · respaldo ${nfb} · vídeos ${nv}`);
+      const trajes = objs.filter(r => /traje|outfit/i.test(r.t) || /character/i.test(r.ti));
+      console.log('Trajes del pase: ' + [...new Map(trajes.map(r => [r.id, r])).values()].map(r => `${r.n} [${r.id} · ${r.ti}] FA:${fa.has(String(r.id).toLowerCase()) ? (fa.get(String(r.id).toLowerCase()).images?.featured ? 'featured' : 'sin featured') : 'no está'}`).join(' | '));
     } catch (e) { console.log('Fortnite-API en el pase: ' + e.message); }
     // recreación de los estilos de color: Epic solo publica una muestra de color, así que se tiñe la imagen real
     // de cada objeto con el color exacto de esa muestra (conservando sombras y brillos)
