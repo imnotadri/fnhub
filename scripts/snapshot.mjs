@@ -189,6 +189,11 @@ try {
     if (!out[d.id]) {
       console.log('Drop ' + d.id + ' sin imagen exacta');
       try { const r = await fetch(`${API}/v2/cosmetics/br/search/all?name=Jonesy&matchMethod=contains&searchLanguage=en&language=en`); const j = await r.json(); console.log('Jonesys: ' + (j.data || []).filter(c => /gold|oro/i.test(c.name + ' ' + (c.description || ''))).map(c => c.name + ' [' + c.id + ' ' + c.added?.slice(0, 10) + ']').join(' | ')); } catch { }
+      try {
+        const sp = await (await fetch('https://fnapi.osirion.gg/openapi.json')).json();
+        const cp = Object.entries(sp.paths || {}).filter(([k]) => /cosmetic/i.test(k));
+        console.log('Osirion cosméticos: ' + cp.map(([k, v]) => k + ' params:' + (Object.values(v)[0]?.parameters || []).map(x => x.name).join(',')).join(' | '));
+      } catch (e) { console.log('osirion spec: ' + e.message); }
       try { const r = await fetch(`${API}/v2/cosmetics/new?language=en`); const j = await r.json(); console.log('Nuevos con oro/gold: ' + (j.data?.items?.br || []).filter(c => /gold|jonesy/i.test(c.name)).map(c => c.name + ' [' + c.id + ']').join(' | ')); } catch { }
     }
   }
