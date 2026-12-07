@@ -1101,6 +1101,9 @@ async function renderNews() {
     if (!S.news) { box.innerHTML = '<div class="news">' + '<div class="skel" style="aspect-ratio:16/12"></div>'.repeat(3) + '</div>'; await loadNews(); if ((S.newsTab || 'off') !== 'off') return; }
     box.innerHTML = (S.newsCached ? '<div class="err">Sin conexión: se muestran las últimas noticias guardadas.</div>' : '') +
       (S.news.length ? `<div class="news">${S.news.map(newsCard).join('')}</div>` : '<div class="empty"><b>Sin noticias</b>Epic no tiene noticias activas en el juego ahora mismo.</div>');
+  } else if (tab === 'col') {
+    if (!S.collabs) { box.innerHTML = '<div class="panel"><p>Cargando colaboraciones…</p></div>'; await loadCollabs(); if (S.newsTab !== 'col') return; }
+    box.innerHTML = collabsHTML();
   } else if (tab === 'leak') {
     if (!S.leaks) { box.innerHTML = `<div class="grid sm">${'<div class="skel"></div>'.repeat(9)}</div>`; await loadLeaks(); if (S.newsTab !== 'leak') return; }
     const L = S.leaks;
@@ -1244,6 +1247,35 @@ async function loadHistoryPrices() {
   } catch { }
 }
 
+
+/* ================= próximas colaboraciones ================= */
+async function loadCollabs() {
+  try { const j = await getJSON('data/collabs.json?t=' + Date.now(), { tries: 2 }); S.collabs = j; LS.set('collabs', j); }
+  catch { S.collabs = LS.get('collabs', null) || { items: [] }; }
+}
+const todayES = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+const fDayLong = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+function collabsHTML() {
+  const C = S.collabs || { items: [] }, today = todayES();
+  const items = (C.items || []).filter(x => !x.date || x.date >= today);
+  const dated = items.filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date)), soon = items.filter(x => !x.date);
+  const days = d => Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 864e5);
+  const card = x => {
+    const n = x.date ? days(x.date) : null;
+    const when = x.date ? (n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : `En ${n} días`) : (x.status || 'Próximamente');
+    return `<article class="colc${n === 0 ? ' today' : ''}${x.status ? ' doubt' : ''}">
+<div class="colw"><b${when.length > 8 ? ' class="sm"' : ''}>${esc(when)}</b>${x.date ? `<span>${esc(fDayLong.format(new Date(x.date + 'T12:00:00Z')))}</span>` : '<span>Sin fecha anunciada</span>'}</div>
+<div class="colt">${x.name !== x.who || x.kind ? `<p class="colf">${esc(x.name)}${x.kind === 'uefn' ? ' · <em>para creadores</em>' : ''}</p>` : ''}<h3>${esc(x.who)}</h3><p>${esc(x.what)}</p>
+<a class="colsrc" href="${esc(x.src)}" target="_blank" rel="noopener">Fuente</a></div></article>`;
+  };
+  return `<div class="panel colhead"><span class="bd ok">ANUNCIADAS</span><h2 style="margin-top:10px">Próximas colaboraciones</h2>
+<p>Solo colaboraciones anunciadas por Epic o por la marca, nada de filtraciones. Las que tienen fecha van por orden; las demás salen como «Próximamente». Cuando pasa su día, desaparecen de aquí solas.</p></div>
+${dated.length ? `<h3 class="inc">Con fecha</h3><div class="cols">${dated.map(card).join('')}</div>` : ''}
+${soon.length ? `<h3 class="inc">Próximamente</h3><div class="cols">${soon.map(card).join('')}</div>` : ''}
+${!items.length ? '<div class="empty"><b>Nada anunciado</b>Ahora mismo no hay colaboraciones anunciadas pendientes.</div>' : ''}
+<p class="attr">Lista revisada el ${esc(fmtDT(new Date(C.updated || Date.now())))}</p>`;
+}
+
 /* ================= pase de batalla ================= */
 const PCUR = { AthenaBattleStar: ['★', 'estrella de batalla', 'estrellas de batalla'], JunoSeasonPassCurrency: ['◆', 'punto de pase', 'puntos de pase'], MusicPassNote: ['♪', 'nota', 'notas'] };
 let passLoad = null;
@@ -1369,7 +1401,7 @@ addEventListener('hashchange', route);
 
 
 function openMenu() {
-  const it = [['calculadora', 'i-calc', 'Calculadora de paVos', 'Cuánto te queda y qué te puedes comprar'], ['historial', 'i-hist', 'Historial de tiendas', 'Rotaciones guardadas día a día'],
+  const it = [['col', 'i-star', 'Próximas colaboraciones', 'Anunciadas, con fecha o «próximamente»'], ['calculadora', 'i-calc', 'Calculadora de paVos', 'Cuánto te queda y qué te puedes comprar'], ['historial', 'i-hist', 'Historial de tiendas', 'Rotaciones guardadas día a día'],
     ['srv', 'i-server', 'Estado de servidores', 'Servicios de Fortnite en tiempo real'], ['ajustes', 'i-phone', 'Instalar y ajustes', 'Instalar en el iPhone, avisos, copia de seguridad']];
   openSheet(`${grab}<div class="menu">${it.map(([v, i, t, d]) => `<button data-menu="${v}"><svg><use href="#${i}"/></svg><div>${t}<span>${d}</span></div></button>`).join('')}</div>`);
 }
@@ -1441,7 +1473,7 @@ document.addEventListener('click', async e => {
   const gv = t.closest('[data-goto-view]'); if (gv) { location.hash = gv.dataset.gotoView; return; }
   const go = t.closest('[data-goto]'); if (go) { const o = S.offerById.get(go.dataset.goto); closeSheet(); if (o) openOffer(o); return; }
   const mn = t.closest('[data-menu]');
-  if (mn) { const v = mn.dataset.menu; closeSheet(); if (v === 'srv') { S.newsTab = 'srv'; if (S.view === 'noticias') renderNews(); else location.hash = 'noticias'; } else location.hash = v; return; }
+  if (mn) { const v = mn.dataset.menu; closeSheet(); if (v === 'srv' || v === 'col') { S.newsTab = v; if (S.view === 'noticias') renderNews(); else location.hash = 'noticias'; } else location.hash = v; return; }
   const hd = t.closest('[data-hday]'); if (hd) { openHistDay(hd.dataset.hday, hd.dataset.src); return; }
   const fs = t.closest('#favSeg button'); if (fs) { S.favTab = fs.dataset.f; renderFavs(); return; }
   const ns = t.closest('#newsSeg button'); if (ns) { S.newsTab = ns.dataset.n; renderNews(); return; }

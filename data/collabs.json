@@ -1,0 +1,17 @@
+{
+  "updated": "2026-12-07T15:10:00Z",
+  "items": [
+    { "id": "hololive-2026-12", "name": "Hololive", "who": "Shirakami Fubuki y Usada Pekora", "what": "Trajes de las VTubers japonesas en la tienda", "date": "2026-12-07", "src": "https://fortnite.weirdgloop.org/w/Collaborations" },
+    { "id": "angry-birds-egg-wars", "name": "Angry Birds", "who": "Angry Birds: Egg Wars", "what": "Primer juego oficial de Angry Birds dentro de Fortnite, hecho con UEFN", "date": "2026-12-16", "src": "https://www.pocketgamer.biz/angry-birds-expands-to-fortnite-roblox-and-more-ahead-of-third-movie/" },
+    { "id": "ford-focus-rs", "name": "Ford", "who": "Ford Focus RS", "what": "Coche en la tienda, en el lote de Hololive", "date": "2026-12-18", "src": "https://fortnite.weirdgloop.org/w/Collaborations" },
+    { "id": "ember-blade-shop", "name": "Ember and Blade", "who": "La Sombra de Ariella", "what": "El traje llega a la tienda (antes solo con la compra del juego en la Epic Games Store)", "date": "2027-01-26", "src": "https://fortnite.weirdgloop.org/w/Collaborations" },
+    { "id": "avengers-doomsday-doom-cyclops", "name": "Avengers: Doomsday", "who": "Doctor Doom y Cíclope", "what": "Trajes de la película de Marvel, que se estrena en cines el 18 de diciembre", "date": null, "src": "https://fortnite.weirdgloop.org/w/Collaborations" },
+    { "id": "metal-sonic", "name": "Sonic", "who": "Metal Sonic", "what": "SEGA lo anunció con un teaser en su directo del 35.º aniversario; sin fecha oficial", "date": null, "src": "https://mynintendonews.com/2026/10/10/sega-teases-metal-sonic-coming-to-fortnite/" },
+    { "id": "mongil-star-dive", "name": "Mongil: Star Dive", "who": "Mongil: Star Dive", "what": "Colaboración con el juego de Netmarble, anunciada para 2026", "date": null, "src": "https://fortnite.weirdgloop.org/w/Collaborations" },
+    { "id": "reanimal", "name": "Reanimal", "who": "Reanimal", "what": "Colaboración con el juego de terror, anunciada para 2026", "date": null, "src": "https://fortnite.weirdgloop.org/w/Collaborations" },
+    { "id": "hello-neighbor", "name": "Hello Neighbor", "who": "Hello Neighbor", "what": "Colaboración anunciada para 2026", "date": null, "src": "https://fortnite.weirdgloop.org/w/Collaborations" },
+    { "id": "vampire-survivors", "name": "Vampire Survivors", "who": "Vampire Survivors", "what": "Epic la anunció en junio, pero el estudio Poncle dijo que la está revisando", "date": null, "status": "En duda", "src": "https://www.gamesradar.com/games/fortnite/hours-after-announcing-a-vampire-survivors-crossover-with-fortnite-the-roguelikes-lead-is-now-reviewing-the-decision-as-epic-games-goes-big-on-gen-ai/" },
+    { "id": "avatar-uefn", "name": "Avatar: la leyenda de Aang", "who": "Recursos para creadores", "what": "Material para crear islas en el editor de Fortnite (UEFN)", "date": null, "kind": "uefn", "src": "https://fortnite.weirdgloop.org/w/Collaborations" },
+    { "id": "simpsons-uefn", "name": "Los Simpson", "who": "Recursos para creadores", "what": "Material para crear islas en el editor de Fortnite (UEFN)", "date": null, "kind": "uefn", "src": "https://fortnite.weirdgloop.org/w/Collaborations" }
+  ]
+}

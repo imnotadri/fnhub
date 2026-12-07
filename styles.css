@@ -716,3 +716,22 @@ body{background:transparent}
 .bpt.q span,.bpt.mys span{font:700 11px/1.2 "BW";color:var(--mute)}
 .bpt.mys b{font:900 italic 46px/1 "BWI";color:rgba(255,255,255,.55)}
 #v-pase .seg{max-width:100%;overflow-x:auto}
+
+/* ---------- próximas colaboraciones ---------- */
+.cols{display:grid;gap:10px;margin:0 0 8px}
+@media(min-width:760px){.cols{grid-template-columns:1fr 1fr}}
+.colc{display:flex;gap:12px;padding:14px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
+.colc.today{border-color:var(--yellow);background:linear-gradient(135deg,rgba(255,214,10,.14),var(--panel) 60%)}
+.colc.doubt{opacity:.85;border-style:dashed}
+.colw{flex:none;width:92px;display:flex;flex-direction:column;justify-content:center;gap:4px;padding-right:12px;border-right:1px solid var(--line)}
+.colw b{font:900 italic 20px/1 "BWI";text-transform:uppercase;color:var(--yellow)}
+.colc.doubt .colw b{color:#ff9f6b}
+.colw span{font:700 11px/1.25 "BW";color:var(--mute)}
+.colt{min-width:0}
+.colf{margin:0;font:800 12px "BW";letter-spacing:.04em;text-transform:uppercase;color:#9fb4ff}
+.colf em{font-style:normal;color:var(--mute)}
+.colt h3{margin:2px 0 4px;font:900 italic 21px/1.05 "BWI";text-transform:uppercase}
+.colt p{margin:0;font:600 14px/1.35 "BW";color:#dcdcf5}
+.colsrc{display:inline-block;margin-top:8px;font:700 12px "BW";color:var(--mute)}
+#newsSeg{max-width:100%;overflow-x:auto}
+.colw{width:100px}.colw b.sm{font-size:14px;letter-spacing:-.01em}
