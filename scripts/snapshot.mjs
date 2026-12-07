@@ -251,8 +251,22 @@ try {
         if (it.showcaseVideo && /^character_/i.test(r.id)) { r.vid = it.showcaseVideo; nv++; }
       }
       console.log(`Fortnite-API en el pase: ${fa.size}/${ids.length} objetos · cuerpo entero ${nf} · respaldo ${nfb} · vídeos ${nv}`);
-      const trajes = objs.filter(r => /traje|outfit/i.test(r.t) || /character/i.test(r.ti));
-      console.log('Trajes del pase: ' + [...new Map(trajes.map(r => [r.id, r])).values()].map(r => `${r.n} [${r.id} · ${r.ti}] FA:${fa.has(String(r.id).toLowerCase()) ? (fa.get(String(r.id).toLowerCase()).images?.featured ? 'featured' : 'sin featured') : 'no está'}`).join(' | '));
+      // estilos de traje que son el aspecto principal de la skin: imagen de cuerpo entero de esa skin
+      const toks = []; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.ti === 'varianttoken' && /^VTID_Character_/i.test(r.id)) toks.push(r);
+      const baseFa = new Map();
+      for (const key of [...new Set(toks.map(r => (r.id.match(/^VTID_Character_(.+)_[^_]+$/i) || [])[1]).filter(Boolean))].slice(0, 30)) {
+        try { const res = await fetch(`${API}/v2/cosmetics/br/search/all?language=es&matchMethod=starts&id=${encodeURIComponent('Character_' + key)}`); if (res.ok) baseFa.set(key.toLowerCase(), ((await res.json()).data || []).filter(it => it.type?.value === 'outfit')); } catch { }
+      }
+      let nb = 0;
+      const nrm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      for (const r of toks) {
+        const key = (r.id.match(/^VTID_Character_(.+)_[^_]+$/i) || [])[1]?.toLowerCase(); const list = baseFa.get(key) || [];
+        const it = list.find(x => nrm(x.name) === nrm(r.n)) || null;
+        if (it?.images?.featured) { r.full = it.images.featured; nb++; }
+        if (!r.bn && list[0]?.name) r.bn = list[0].name;
+        if (!r.vid && list[0]?.showcaseVideo) r.vid = list[0].showcaseVideo;
+      }
+      console.log(`Estilos de traje con cuerpo entero: ${nb}/${toks.length} · skins base: ` + [...baseFa].map(([k, l]) => `${k}=${l.map(x => x.name).join('/') || '—'}`).join(', '));
     } catch (e) { console.log('Fortnite-API en el pase: ' + e.message); }
     // recreación de los estilos de color: Epic solo publica una muestra de color, así que se tiñe la imagen real
     // de cada objeto con el color exacto de esa muestra (conservando sombras y brillos)

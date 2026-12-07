@@ -1374,8 +1374,9 @@ function bpTokenInfo(P, e) {
   // imágenes reales del estilo (sacadas de los estilos de cada objeto); la del traje primero
   const parts = [];
   for (const x of [...e.r].sort((a, b) => /^vtid_character_/i.test(b.id) - /^vtid_character_/i.test(a.id))) { const u = x.ri || x.rc; if (u && !parts.some(p => p.img === u)) parts.push({ n: x.n, bn: x.bn || '', t: kindOf(x), img: u, rec: !x.ri }); }
-  const img = m.ri || m.rc || parts[0]?.img || '';
-  return { m, base, kinds, parts, img, rec: !!img && !m.ri && !parts.find(p => p.img === img && !p.rec) };
+  if (m.full) parts.unshift({ n: m.n, bn: m.bn || base?.n || '', t: 'Traje', img: m.full, rec: false, full: true });
+  const img = m.full || m.ri || m.rc || parts[0]?.img || '';
+  return { m, base, kinds, parts, img, full: !!m.full, rec: !m.full && !!img && !m.ri && !parts.find(p => p.img === img && !p.rec) };
 }
 const bpMystery = e => e.r.length && e.r.every(x => x.n === '???');
 function passStats(P) {
@@ -1395,7 +1396,7 @@ function bpTile(P, ci, pi, ei) {
   if (bpMystery(e)) return `<div class="bpt mys${e.w === 2 ? ' w2' : ''}"><b>?</b><span>Se revelará más adelante</span>${e.c != null ? `<i class="bpc">${cur[0]} ${e.c}</i>` : ''}</div>`;
   const tk = bpTokenInfo(P, e);
   if (tk && tk.img) return `<button class="bpt ${tk.rec ? 'vtc' : 'vtr'} t-${esc(tk.m.rar || 'epic')}${e.w === 2 ? ' w2' : ''}" ${at} aria-label="Estilo ${esc(tk.m.n)}" style="--sw:url('${esc(tk.m.img)}')">
-<img src="${esc(tk.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
+<img${tk.full ? ' class="full"' : ''} src="${esc(tk.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
 ${e.f ? '<i class="bpf">GRATIS</i>' : ''}${e.q ? '<i class="bpc bpq">MISIÓN</i>' : e.c != null ? `<i class="bpc">${e.c ? `${cur[0]} ${e.c}` : 'Incluido'}</i>` : ''}
 <span class="bpn"><b><i class="swd"></i>${esc(tk.m.n)}</b><small>${tk.rec ? 'Recreación' : 'Estilo'}${tk.base ? ' · ' + esc(tk.base.n) : tk.parts[0]?.bn ? ' · ' + esc(tk.parts[0].bn) : ''}</small></span></button>`;
   if (tk && tk.base) return `<button class="bpt vt${e.w === 2 ? ' w2' : ''}" ${at} aria-label="Estilo ${esc(tk.m.n)}" style="--sw:url('${esc(tk.m.img)}')">
@@ -1454,7 +1455,7 @@ function openPassItem(ci, pi, ei) {
   const tk = bpTokenInfo(P, e);
   if (tk && tk.parts.length) {
     const how = e.q ? (e.qn ? `Recompensa de misión: ${e.qn}.` : 'Recompensa de misión.') : e.f ? 'Gratis, sin comprar el pase.' : e.c === 0 ? 'Viene con la página.' : e.c != null ? `${e.c} ${e.c === 1 ? cur[1] : cur[2]}.` : '';
-    const slides = tk.parts.map(p => ({ n: `${p.t}${p.bn ? ' · ' + p.bn : ''}${p.rec ? ' (recreación)' : ''}`, img: p.img }));
+    const slides = tk.parts.map(p => ({ n: `${p.t}${p.bn ? ' · ' + p.bn : ''}${p.full ? ' · cuerpo entero' : ''}${p.rec ? ' (recreación)' : ''}`, img: p.img }));
     openSheet(`<div class="pg" style="--c1:#3b2a9a;--c3:#100c33">
 <div class="pgbar"><button class="back" data-close aria-label="Volver al pase">‹ <span>Pase</span></button><b class="pgbt">Estilo ${esc(tk.m.n)}</b></div>
 <div class="pgh"><div class="typeln"><span class="typ">Estilo</span></div><h1 class="pgt">${esc(tk.m.n)}</h1>${e.q ? '<div class="tgs static"><span class="tg y">Misión</span></div>' : e.f ? '<div class="tgs static"><span class="tg g">Gratis</span></div>' : ''}</div>
