@@ -167,24 +167,26 @@ try {
       if (vs.length && /character|backpack|pickaxe|glider/.test(o.ti)) o.v = vs.slice(0, 6);
       return o;
     };
+    const qmap = new Map();
     try {
-      const qp = Object.keys(spec?.paths || {}).filter(k => /quest|challenge|mission/i.test(k));
-      console.log('QDIAG rutas misiones: ' + qp.join(' | '));
-      for (const k of qp) console.log('QDIAG ' + k + ' params: ' + (Object.values(spec.paths[k])[0]?.parameters || []).map(x => x.name + (x.required ? '*' : '') + '(' + x.in + ')').join(','));
-      for (const pth of ['/v1/quests/QuestBundle_S44_BR_SproutKeep_Redeem_P01?lang=es', '/v1/quests?lang=es', '/v1/quests/bundles/QuestBundle_S44_BR_SproutKeep_Redeem_P01?lang=es', '/v1/quests/Quest_S44_BR_SproutKeep_Redeem_P01_Q01?lang=es']) {
-        try { const r = await fetch('https://fnapi.osirion.gg' + pth, { headers: { 'user-agent': 'fnhub (github.com/imnotadri/fnhub)' } }); const t = await r.text(); console.log('QDIAG ' + pth + ' → ' + r.status + ' ' + t.slice(0, 1500)); } catch (e) { console.log('QDIAG ' + pth + ' ' + e.message); }
-      }
-    } catch (e) { console.log('QDIAG ' + e.message); }
+      const qj = await get('/v1/quests?lang=es');
+      for (const b of qj.questBundles || []) for (const q of b.quests || []) if (q.quest?.id) qmap.set(q.quest.id, { n: q.quest.displayName || '', r: (q.quest.rewards || []).map(x => x.grantedItem).filter(it => it && it.type?.template !== 'AccountResource') });
+      console.log('Misiones: ' + qmap.size);
+    } catch (e) { console.log('Misiones: ' + e.message); }
     const passes = (j.seasonPasses || []).map(sp => {
       let cur = '';
       const cats = (sp.categories || []).map(c => ({ id: c.id, t: c.title || '', sub: c.subTitle || '', img: c.image || '', pages: (c.pages || []).map(pg => (pg.entries || []).map(e => {
         if (!cur && e.offer?.currency) cur = e.offer.currency;
-        const r = (e.rewards || []).map(rw).filter(Boolean);
-        return { w: e.tileSize === 'Size_2_x_1' ? 2 : 1, q: e.type === 'Quest' ? 1 : 0, f: e.offer?.isFreeReward ? 1 : 0, c: e.offer?.cost ?? null, r };
+        let r = (e.rewards || []).map(rw).filter(Boolean), qn = '';
+        if (e.type === 'Quest') { const q = qmap.get(e.quest?.questId); if (q) { qn = q.n; r = q.r.map(it => rw({ item: it, quantity: 1 })).filter(Boolean); } }
+        const o = { w: e.tileSize === 'Size_2_x_1' ? 2 : 1, q: e.type === 'Quest' ? 1 : 0, f: e.offer?.isFreeReward ? 1 : 0, c: e.offer?.cost ?? null, r };
+        if (qn) o.qn = qn;
+        return o;
       })) }));
       const sc = sp.streamedContent || {};
       return { m: sp.modeId, n: sp.passName, s: sp.seasonName, num: sp.seasonNumber, st: sp.seasonStart, en: sp.seasonEnd, until: sc.seasonEndDateTime || null, untilT: sc.seasonEndDateText || '', desc: sc.purchaseDescription || '', p: sp.price, pb: sp.bundlePrice, lp: sp.levelPrice, lpb: sp.levelBundlePrice, lv: [sp.minLevel, sp.maxLevel], cur, cats };
     }).filter(x => x.cats.length);
+    { let qa = 0, qf = 0; for (const x of passes) for (const c of x.cats) for (const pg of c.pages) for (const e of pg) if (e.q) { qa++; if (e.r.length) qf++; } console.log(`Huecos de misión con recompensa: ${qf}/${qa}`); }
     if (passes.length) { await writeFile('data/passes.json', JSON.stringify({ date: new Date().toISOString(), passes })); console.log('Pases de temporada: ' + passes.map(x => `${x.n} (${x.s}, ${x.cats.length} págs.)`).join(', ')); }
   } catch (e) { console.log('Pases de temporada: ' + e.message); }
   const shop = await get('/v1/shop/item-shop?lang=es');

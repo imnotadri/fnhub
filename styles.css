@@ -766,3 +766,21 @@ body{background:transparent}
 .rare .fine{margin:8px 0 0}
 .out.est{display:block;color:var(--yellow)}
 .tile .tg.rv{white-space:nowrap;font-size:12px;letter-spacing:-.01em}
+
+.bpcats{position:sticky;top:calc(var(--top,0px) + 64px);z-index:5;grid-auto-columns:112px;padding-top:6px;padding-bottom:8px;background:linear-gradient(180deg,rgba(9,9,26,.92) 70%,transparent)}
+.bpcat{height:132px}
+.bpsec{scroll-margin-top:220px;padding-top:6px}
+.bpsh{margin:14px 0 8px}
+.bpsh small{display:block;font:800 11px "BW";letter-spacing:.05em;color:var(--yellow)}
+.bpsh h3{margin:2px 0 0;font:900 italic 30px/1 "BWI";text-transform:uppercase}
+.bpc.bpq{background:#ffd60a;color:#2a2200}
+/* índice del pase: pastillas compactas que se quedan arriba */
+.bpcats{grid-auto-columns:max-content;gap:8px}
+.bpcat{display:flex;align-items:center;gap:8px;height:46px;padding:0 14px 0 5px;border-radius:999px;background:#1b1a45;border:2px solid rgba(255,255,255,.08)}
+.bpcat img{position:static;width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:center 15%}
+.bpcat span{position:static;padding:0;background:none}
+.bpcat small{display:none}
+.bpcat b{font:900 italic 15px/1 "BWI";white-space:nowrap}
+.bpcat.on{background:#ffd60a;border-color:#ffd60a;box-shadow:none}
+.bpcat.on b{color:#1a1400}
+.bpsec{scroll-margin-top:150px}

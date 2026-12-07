@@ -727,7 +727,15 @@ function openOffer(o) {
   const vids = items.map(it => ({ n: it.n, vid: it.vid || '', img: it.vid ? ytThumb(it.vid) : (o.isB ? it.imgL || it.img : o.img) }));
   const hasVid = vids.some(v => v.vid);
   const gal = (() => {
-    const g = galleryList(o.isB ? null : o.m, o.gal);
+    // trajes: solo los estilos de cuerpo entero, sin primeros planos
+    if (!o.isB && o.m.t === 'outfit') {
+      const ch = o.m.v?.find(v => v.o.length > 1);
+      if (o.frames?.length > 1) return o.frames.map((u, k) => [ch && ch.o.length === o.frames.length ? `Estilo · ${ch.o[k].n}` : k ? `Estilo ${k + 1}` : 'Estilo original', u]);
+      const g = [['Estilo original', o.img]];
+      for (const v of o.m.v || []) for (const op of v.o) if (g.length < 36 && op.i && !g.some(x => x[1] === op.i)) g.push([`Estilo · ${op.n || v.c}`, op.i]);
+      return g;
+    }
+    const g = galleryList(o.isB ? null : o.m, o.isB ? (o.gal.filter(x => x[0] === 'Lote').length ? o.gal.filter(x => x[0] === 'Lote') : o.gal.slice(0, 1)) : o.gal);
     if (o.isB) for (const it of o.items) for (const x of galleryList(it)) g.push([it.n, x[1]]);
     else for (const v of o.m.v || []) for (const op of v.o) if (g.length < 36 && !g.some(x => x[1] === op.i)) g.push([`Estilo · ${op.n || v.c}`, op.i]);
     return g.length ? g : [['', o.img]];
@@ -802,7 +810,8 @@ function galleryList(it, extra = []) {
   if (it) {
     const big = it.imgL && it.imgL !== it.img;
     add(it.t === 'outfit' ? 'Cuerpo entero' : 'Imagen', it.imgL);
-    if (big) add(it.t === 'outfit' ? 'Primer plano' : 'Icono', it.img);
+    if (big && it.t !== 'outfit') add('Icono', it.img);
+    if (it.t === 'outfit') for (const v of it.v || []) for (const op of v.o) if (out.length < 36) add(`Estilo · ${op.n || v.c}`, op.i);
     add('Versión LEGO', it.lg); add('Versión Fall Guys', it.bn);
   }
   return out;
@@ -1150,12 +1159,16 @@ async function renderNews() {
       (S.news.length ? `<div class="news">${S.news.map(newsCard).join('')}</div>` : '<div class="empty"><b>Sin noticias</b>Epic no tiene noticias activas en el juego ahora mismo.</div>');
   } else if (tab === 'leak') {
     if (!S.leaks) { box.innerHTML = `<div class="grid sm">${'<div class="skel"></div>'.repeat(9)}</div>`; await loadLeaks(); if (S.newsTab !== 'leak') return; }
-    const L = S.leaks;
+    const L0 = S.leaks;
+    if (!S.passes) { await loadPasses(); if (S.newsTab !== 'leak') return; }
+    const inPass = new Set(); for (const P of S.passes || []) for (const c of P.cats) for (const pg of c.pages) for (const e of pg) for (const r of e.r) if (r.id) inPass.add(String(r.id).toLowerCase());
+    const L = L0.err ? L0 : { ...L0, list: L0.list.filter(x => !inPass.has(String(x.id).toLowerCase())) };
+    const nPass = L0.err ? 0 : L0.list.length - L.list.length;
     if (L.err) { box.innerHTML = '<div class="err">No se han podido cargar las filtraciones ahora mismo.</div>'; return; }
     const sets = {}; for (const x of L.list) if (x.set) sets[x.set] = (sets[x.set] || 0) + 1;
     const cols = {}; for (const x of L.list) if (isCollab(x.th)) cols[x.th] = (cols[x.th] || 0) + 1;
     box.innerHTML = `<div class="panel" style="border-color:rgba(255,214,10,.45);background:rgba(255,214,10,.06)"><span class="bd leak">FILTRACIÓN</span>
-<h2 style="margin-top:10px">En los archivos del juego</h2><p>Aún no han salido en la tienda${L.build ? ` · versión ${esc(String(L.build).replace(/^\+\+Fortnite\+Release-/, '').replace(/-CL-.*$/, ''))}` : ''}. Sin confirmar por Epic.</p>
+<h2 style="margin-top:10px">En los archivos del juego</h2><p>Aún no han salido en la tienda${nPass ? ` (sin contar ${plural(nPass, 'objeto que ya está', 'objetos que ya están')} en el pase)` : ''}${L.build ? ` · versión ${esc(String(L.build).replace(/^\+\+Fortnite\+Release-/, '').replace(/-CL-.*$/, ''))}` : ''}. Sin confirmar por Epic.</p>
 ${Object.keys(cols).length ? `<p style="margin-top:10px"><b style="color:#fff">Posibles colaboraciones:</b> ${Object.entries(cols).map(([k, n]) => `${esc(THEMES[k])} (${n})`).join(' · ')}</p>` : ''}
 ${Object.keys(sets).length ? `<div class="tl" style="margin-top:10px">${Object.entries(sets).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([s, n]) => `<span>${esc(s)} · ${n}</span>`).join('')}</div>` : ''}</div>
 ${L.list.length ? `<div class="grid sm">${L.list.map(x => itemCard(x, '<span class="bd leak">FILTRADO</span>')).join('')}</div>` : '<div class="empty"><b>Nada pendiente</b>Todo lo añadido en la última actualización ya ha salido en la tienda.</div>'}
@@ -1345,13 +1358,12 @@ function passStats(P) {
 function bpTile(P, ci, pi, ei) {
   const e = P.cats[ci].pages[pi][ei], cur = PCUR[P.cur] || ['★', 'punto', 'puntos'];
   const at = `data-bp="${ci}.${pi}.${ei}"`;
-  if (e.q) return `<div class="bpt q${e.w === 2 ? ' w2' : ''}"><svg><use href="#i-star"/></svg><b>Misión</b><span>Se desbloquea completando misiones</span></div>`;
   if (!e.r.length) return '';
   if (bpMystery(e)) return `<div class="bpt mys${e.w === 2 ? ' w2' : ''}"><b>?</b><span>Se revelará más adelante</span>${e.c != null ? `<i class="bpc">${cur[0]} ${e.c}</i>` : ''}</div>`;
   const m = bpMain(e), more = e.r.length - 1;
   return `<button class="bpt t-${esc(m.rar || 'common')}${e.w === 2 ? ' w2' : ''}" ${at} aria-label="${esc(m.n)}">
 <img src="${esc(m.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">
-${e.f ? '<i class="bpf">GRATIS</i>' : ''}${e.c != null ? `<i class="bpc">${e.c ? `${cur[0]} ${e.c}` : 'Incluido'}</i>` : ''}
+${e.f ? '<i class="bpf">GRATIS</i>' : ''}${e.q ? '<i class="bpc bpq">MISIÓN</i>' : e.c != null ? `<i class="bpc">${e.c ? `${cur[0]} ${e.c}` : 'Incluido'}</i>` : ''}
 <span class="bpn"><b>${esc(m.x ? `${nf.format(m.x)} ${m.n}` : m.n)}${more > 0 ? ` <em>+${more}</em>` : ''}</b><small>${esc(m.t)}</small></span></button>`;
 }
 function renderPass() {
@@ -1359,7 +1371,6 @@ function renderPass() {
   if (!S.passes) { box.innerHTML = `<div class="grid" style="margin-top:6px">${'<div class="skel"></div>'.repeat(6)}</div>`; return; }
   if (!S.passes.length) { box.innerHTML = '<div class="panel"><h2>Sin datos del pase</h2><p>Ahora mismo no se ha podido cargar el pase de esta temporada. Se vuelve a intentar sola en la próxima actualización.</p></div>'; setSecBg(null); return; }
   const pi = Math.min(S.passI || 0, S.passes.length - 1), P = S.passes[pi];
-  const ci = Math.min(S.passCat || 0, P.cats.length - 1), C = P.cats[ci];
   const st = passStats(P), cur = PCUR[P.cur] || ['★', 'punto', 'puntos'];
   const live = P.until && Date.parse(P.until) > Date.now();
   const words = P.n.split(' '); $('#passH').innerHTML = `${esc(words.slice(0, -1).join(' ') || P.n)} <em>${esc(words.length > 1 ? words.at(-1) : '')}</em>`;
@@ -1383,16 +1394,17 @@ ${S.passes.length > 1 ? `<div class="seg" id="passSeg">${S.passes.map((x, k) => 
     ${P.lp ? `<div><span>Nivel suelto</span><b>${vIcon()} ${nf.format(P.lp)}</b></div>` : ''}
   </div>
   ${P.m === 'br' ? `<a class="buyb" href="https://www.fortnite.com/battle-pass?lang=es-ES" target="_blank" rel="noopener">Ver el pase en Fortnite</a>` : ''}
-  <p class="fine">Las recompensas se desbloquean con ${esc(cur[2])} (${esc(cur[0])}), que ganas al subir de nivel jugando. Las marcadas como «Gratis» no necesitan comprar el pase.</p>
 </section>
-${P.cats.length > 1 ? `<h3 class="inc">Páginas del pase</h3><div class="bpcats" id="bpcats">${P.cats.map((c, k) => `<button class="bpcat${k === ci ? ' on' : ''}" data-bpcat="${k}"><img src="${esc(c.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0"><span><small>${esc(c.sub)}</small><b>${esc(c.t)}</b></span></button>`).join('')}</div>` : ''}
-<div class="bppage">
-  ${P.cats.length > 1 ? `<h3 class="inc">${esc(C.t)}</h3>` : '<h3 class="inc">Recompensas</h3>'}
-  ${C.pages.map((pg, k) => `${C.pages.length > 1 ? `<p class="bppn">Página ${k + 1} de ${C.pages.length}</p>` : ''}<div class="bpgrid">${pg.map((_, ei) => bpTile(P, ci, k, ei)).join('')}</div>`).join('')}
-</div>
-<p class="attr">Datos oficiales del juego vía Osirion · se actualizan solos cada día</p>`;
-  setSecBg({ k: 'bp-' + P.m + '-' + C.id, th: 'glow', c1: '#3b2a9a', c2: '#7b3cff', c3: '#0d0a2a', img: C.img });
-  const on = $('#bpcats .on'); if (on) on.parentElement.scrollLeft = on.offsetLeft - 16;
+${P.cats.length > 1 ? `<div class="bpcats" id="bpcats">${P.cats.map((c, k) => `<button class="bpcat${k === 0 ? ' on' : ''}" data-bpjump="${k}"><img src="${esc(c.img)}" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0"><span><small>${esc(c.sub)}</small><b>${esc(c.t)}</b></span></button>`).join('')}</div>` : ''}
+${P.cats.map((c, k) => `<section class="bpsec" id="bpc-${k}" data-k="${k}">${P.cats.length > 1 ? `<div class="bpsh"><small>${esc(c.sub)}</small><h3>${esc(c.t)}</h3></div>` : ''}
+${c.pages.map((pg, n) => `${c.pages.length > 1 ? `<p class="bppn">Página ${n + 1}</p>` : ''}<div class="bpgrid">${pg.map((_, ei) => bpTile(P, k, n, ei)).join('')}</div>`).join('')}</section>`).join('')}`;
+  const bgOf = c => ({ k: 'bp-' + P.m + '-' + c.id, th: 'glow', c1: '#3b2a9a', c2: '#7b3cff', c3: '#0d0a2a', img: c.img });
+  setSecBg(bgOf(P.cats[0]));
+  S.passIO?.disconnect();
+  if (P.cats.length > 1) {
+    S.passIO = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) { const k = +en.target.dataset.k; setSecBg(bgOf(P.cats[k])); $$('#bpcats .bpcat').forEach((b, q) => b.classList.toggle('on', q === k)); const b = $(`#bpcats [data-bpjump="${k}"]`); if (b) b.parentElement.scrollTo({ left: b.offsetLeft - 16, behavior: 'smooth' }); } }, { rootMargin: '-45% 0px -50% 0px' });
+    $$('.bpsec').forEach(x => S.passIO.observe(x));
+  }
 }
 function openPassItem(ci, pi, ei) {
   const P = S.passes[Math.min(S.passI || 0, S.passes.length - 1)], e = P.cats[ci]?.pages[pi]?.[ei]; if (!e || !e.r.length) return;
@@ -1400,7 +1412,7 @@ function openPassItem(ci, pi, ei) {
   const slides = [{ n: m.n, img: m.img }];
   for (const r of e.r) if (r !== m && r.img) slides.push({ n: r.n, img: r.img });
   for (const v of m.v || []) for (const o of v.o) if (slides.length < 30 && !slides.some(x => x.img === o.i)) slides.push({ n: `${v.c} · ${o.n}`, img: o.i });
-  const how = e.f ? 'Recompensa gratuita: no hace falta comprar el pase.' : e.c === 0 ? 'Se consigue al desbloquear esta página del pase.' : e.c != null ? `Cuesta ${e.c} ${e.c === 1 ? cur[1] : cur[2]}.` : '';
+  const how = e.q ? (e.qn ? `Recompensa de misión: ${e.qn}.` : 'Recompensa de misión.') : e.f ? 'Gratis, sin comprar el pase.' : e.c === 0 ? 'Viene con la página.' : e.c != null ? `${e.c} ${e.c === 1 ? cur[1] : cur[2]}.` : '';
   openSheet(`<div class="pg" style="--c1:#3b2a9a;--c3:#100c33">
 <div class="pgbar"><button class="back" data-close aria-label="Volver al pase">‹ <span>Pase</span></button><b class="pgbt">${esc(m.n)}</b></div>
 <div class="pgh"><div class="typeln">${m.sr ? `<span class="ser">${esc(m.sr)}</span>` : ''}<span class="typ">${esc(m.t)}</span></div>
@@ -1409,7 +1421,7 @@ ${stageHTML('stb', slides, 'i', false)}
 <div class="pgbody">
 ${m.d ? `<p class="dtxt">${esc(m.d)}</p>` : ''}
 ${m.set ? `<p class="dtxt">Parte del set ${esc(m.set)}.</p>` : ''}
-${how ? `<p class="fine">${esc(how)} Página «${esc(P.cats[ci].t)}» de ${esc(P.n.toLowerCase())}.</p>` : ''}
+${how ? `<p class="fine">${esc(how)}</p>` : ''}
 ${e.r.length > 1 ? `<h3 class="inc">Incluye</h3><div class="incg">${e.r.map(r => `<div class="inct"><img src="${esc(r.img)}" alt="" loading="lazy"><span class="it">${esc(r.t)}</span><b>${esc(r.n)}</b></div>`).join('')}</div>` : ''}
 ${m.ti !== 'currency' && !/pavos/i.test(m.n) ? actionsHTML(m.id) : ''}
 </div></div>`, 'page');
@@ -1469,8 +1481,8 @@ document.addEventListener('click', async e => {
   const t = e.target;
   const fav = t.closest('[data-fav]');
   if (fav) { e.stopPropagation(); const on = toggleFlag(fav.dataset.fav, 'f'); fav.classList.toggle('on', on); fav.classList.remove('pop'); void fav.offsetWidth; fav.classList.add('pop'); return; }
-  const pz = t.closest('[data-pass]'); if (pz) { S.passI = +pz.dataset.pass; S.passCat = 0; renderPass(); return; }
-  const pc = t.closest('[data-bpcat]'); if (pc) { S.passCat = +pc.dataset.bpcat; renderPass(); const pgEl = $('.bppage'); if (pgEl) window.scrollTo({ top: pgEl.getBoundingClientRect().top + scrollY - 90, behavior: 'smooth' }); return; }
+  const pz = t.closest('[data-pass]'); if (pz) { S.passI = +pz.dataset.pass; renderPass(); window.scrollTo({ top: 0 }); return; }
+  const pj = t.closest('[data-bpjump]'); if (pj) { const sx = $('#bpc-' + pj.dataset.bpjump); if (sx) window.scrollTo({ top: sx.getBoundingClientRect().top + scrollY - 84, behavior: 'smooth' }); return; }
   const bp = t.closest('[data-bp]'); if (bp) { const [ci, pi, ei] = bp.dataset.bp.split('.').map(Number); openPassItem(ci, pi, ei); return; }
   const buy = t.closest('[data-buy]'); if (buy) { try { navigator.clipboard.writeText(buy.dataset.buy).then(() => toast('Nombre copiado para buscarlo')).catch(() => { }); } catch { } return; }
   const sn = t.closest('[data-sl]');
