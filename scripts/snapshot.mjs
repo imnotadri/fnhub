@@ -171,6 +171,26 @@ try {
   console.log('Osirion pack ejemplo: ' + JSON.stringify({ ...rm.offers[0], prices: (rm.offers[0].prices || []).filter(p => /ES|EUR/.test(JSON.stringify(p))).slice(0, 2) }).slice(0, 1500));
 } catch (e) { console.error('Osirion no disponible:', e.message); }
 
+// 1e) imágenes de los drops: busca cada recompensa en Fortnite-API y guarda su imagen
+try {
+  const dj = JSON.parse(await readFile('data/drops.json', 'utf8'));
+  const out = {};
+  for (const d of dj.items || []) {
+    if (!d.search) continue;
+    const tries = [`name=${encodeURIComponent(d.search)}&searchLanguage=en`, `name=${encodeURIComponent(d.search)}&searchLanguage=en&matchMethod=contains`, `name=${encodeURIComponent(d.title)}&searchLanguage=es&matchMethod=contains`];
+    for (const q of tries) {
+      try {
+        const r = await fetch(`${API}/v2/cosmetics/br/search/all?${q}&language=es`);
+        if (!r.ok) continue;
+        const j = await r.json(); const list = j.data || [];
+        if (list.length) { const x = list.find(c => c.type?.value === 'outfit') || list[0]; out[d.id] = { img: x.images?.featured || x.images?.icon || '', icon: x.images?.icon || '', name: x.name, id: x.id }; console.log('Drop ' + d.id + ' → ' + x.name + ' (' + x.id + ') ' + (list.length > 1 ? '[' + list.map(c => c.name).slice(0, 5).join(', ') + ']' : '')); break; }
+      } catch { }
+    }
+    if (!out[d.id]) console.log('Drop ' + d.id + ' sin imagen en Fortnite-API');
+  }
+  await writeFile('data/drops-img.json', JSON.stringify(out));
+} catch (e) { console.log('Imágenes de drops: ' + e.message); }
+
 // 2) catálogo ligero (no se guarda en el historial de git; se publica con la web)
 try {
   const j = await get(`${API}/v2/cosmetics?language=es&responseFlags=4`, 3);
